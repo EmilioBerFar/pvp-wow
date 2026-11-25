@@ -1207,12 +1207,50 @@ their account, and picks the ones they want on the board.
   belongs to Blizzard and can be renumbered, while the name is what our enum
   spells out. And the PAIR, because the specialization names repeat across
   classes - "Frost" is Mage, Death Knight and Warlock.
-- **THE DECLARED SPECS ARE THE PLAYER'S.** A character is CREATED with the
-  active specialization Blizzard reports, because that is the only
-  specialization the player could have declared without typing it. It is a
-  STARTING POINT: the specs of a character are what the player is willing to
-  play, and a player who wants to queue as Frost AND Arcane says so
-  afterwards. Refreshing a character never touches them.
+- **THE DECLARED SPECS ARE THE PLAYER'S, AND THERE IS A DOOR TO SAY SO.** A
+  character is CREATED with the active specialization Blizzard reports,
+  because that is the only specialization the player could have declared
+  without typing it. But it is a STARTING POINT, and there is a FOURTH
+  door - `declare(specs)` - because a player who queues as Frost AND Arcane
+  is the normal arena case, and the board filters and orders by
+  specialization. With only one declared spec, half of what the player wants
+  to play is invisible.
+  And there was no other way to declare them: the manual registration is
+  gone, and an observation never rewrites the declared facts. So without
+  this door the specs of a character could only be changed in the DATABASE.
+  Two decisions that each make sense on their own left a hole between them.
+  The declaration REPLACES the whole set - the answer is "these are the
+  specializations I play", and a set that only ever grew would keep claiming
+  specializations the player has given up.
+  `PUT /api/characters/{id}/specializations` is the edge. It answers a 404
+  for a character of another player, byte-for-byte the same as an absent
+  one, because a path that reveals whether a character exists is an
+  enumeration.
+- **A DECLARATION MAY NOT BREAK A LIVE LISTING.** A listing says "I will play
+  Frost in 3v3 tonight", and the specialization is PINNED at publish time -
+  changing the declared specializations must not silently change what a
+  listing means. The opposite is also true: a listing pinned to a
+  specialization the character no longer declares is a listing nobody can
+  honour, and the board would show a searcher a candidate who cannot play
+  the role they were looking for.
+  So the declaration is REFUSED while a live listing would break: the
+  answer is a 422 naming the listing and the specialization, and the player
+  withdraws the listing first and then declares.
+  "Live" means ACTIVE and not yet due - an overdue row is logically expired
+  even before the retention sweep marks it, so a dead listing never blocks
+  the player. And only the specializations that are actually REMOVED matter:
+  a declaration that keeps the pinned specialization, or that only adds, is
+  never blocked.
+  The rule is about TWO aggregates - the character and the listing - so it
+  lives in the use case and not in the domain: the domain does not know
+  that listings exist.
+- **"declare" IS IN THE LIST OF WRITING METHOD NAMES, AND THE RULE WAS
+  VERIFIED TO BITE.** The structural rule that keeps CSRF safe recognises
+  the writing ports by the name of their methods, and a name that is not in
+  the list is a name the rule cannot see. A GET handler that declared
+  through this port compiled and the build stayed GREEN - the hole was
+  found, not assumed. Adding "declare" to the list made the rule fail,
+  naming both the call and the dependency.
 - **THE RATING KEEPS THE SEASON THE UPSTREAM REPORTED.** The pvp-bracket
   endpoint returns the real Blizzard season id next to the rating, so a
   rating is filed under the season it belongs to - not under the bootstrap
@@ -1345,12 +1383,15 @@ owner foreign key), WU18 (Battle.net login and the session that carries it)
 and WU19 (importing characters from Blizzard) are done.
 
 Next: WU20 (the React client: board, publish, request, accept) and WU21 (a
-public deployment for the CV). WU20 owns three debts this unit left explicit:
-CSRF protection once the cookie becomes cross-site, the login redirect that
-currently points at `/`, and the specs of a character - which the player can
-change today only through the database, because the import is the only way a
-character is created and it starts from the active specialization Blizzard
-reports.
+public deployment for the CV). WU20 owns two debts this unit left explicit:
+CSRF protection once the cookie becomes cross-site, and the login redirect that
+currently points at `/`.
+
+The third one - the specs of a character, which the player could not change
+because the import starts from the active specialization and the manual
+registration is gone - was closed in WU19's follow-up with
+`PUT /api/characters/{id}/specializations` and the fourth door of the
+aggregate.
 
 Still open afterwards: the lobby with chat (it needs a Group entity, which
 does not exist yet) and a listing read-by-id resource.

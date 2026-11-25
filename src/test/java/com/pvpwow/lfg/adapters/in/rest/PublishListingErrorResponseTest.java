@@ -136,5 +136,10 @@ class PublishListingErrorResponseTest {
         public boolean hasActiveFor(CharacterId characterId, Bracket bracket, Instant now) {
             throw new AssertionError("duplicate check must not be reached in these cases");
         }
+
+        @Override
+        public java.util.List<ActiveListing> activeListingsOf(CharacterId characterId, Instant now) {
+            return java.util.List.of();
+        }
     }
 }

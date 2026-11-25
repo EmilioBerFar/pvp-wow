@@ -214,6 +214,14 @@ class GetCharacterControllerTest {
                 java.time.Instant now) {
             throw new AssertionError("a malformed body must never reach the use case");
         }
+
+        @Override
+        public java.util.List<com.pvpwow.lfg.application.port.out.Listings.ActiveListing>
+                activeListingsOf(
+                        com.pvpwow.lfg.domain.character.CharacterId characterId,
+                        java.time.Instant now) {
+            return java.util.List.of();
+        }
     }
 
     private static final class FakeCharacters implements Characters {

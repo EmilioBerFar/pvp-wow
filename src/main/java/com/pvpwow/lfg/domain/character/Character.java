@@ -18,13 +18,15 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
  * (paid renames exist). Two Characters with the same id are the same
  * character even if every other field differs.
  *
- * <p>Lifecycle: exactly three doors, never more. {@link #register} creates
+ * <p>Lifecycle: exactly four doors, never more. {@link #register} creates
  * (identity generated inside); {@link #rehydrate} reconstitutes from
  * persisted state (identity received because it already exists);
  * {@link #observe} re-observes an existing character (identity received AND
- * kept, because the character is the same one). Behavior methods that mutate
- * state appear only when a real use case demands them - the Blizzard import
- * is the one that demanded this one.
+ * kept, because the character is the same one); {@link #declare} changes what
+ * the player is willing to play, and only that.
+ * Behavior methods that mutate state appear only when a real use case demands
+ * them - the Blizzard import demanded {@code observe}, and the gap it left
+ * behind demanded {@code declare}.
  */
 public class Character {
 
@@ -122,6 +124,44 @@ public class Character {
     public Character observe(GearSnapshot gear, Map<Bracket, PvpStanding> standings) {
         return new Character(id, ownerId, blizzardId, name, realm, region, wowClass, gear,
                 specs, standings);
+    }
+
+    /**
+     * The FOURTH door: the player declares what they are willing to play.
+     *
+     * <p>WHY THIS DOOR HAD TO EXIST: the character is CREATED with the active
+     * specialization Blizzard reports, because that is the only
+     * specialization the player could have declared without typing it. But a
+     * player who queues as Frost AND Arcane is the normal arena case, and the
+     * board filters and orders by specialization - so with only one declared
+     * spec, half of what a player wants to play is invisible.
+     *
+     * <p>And there was no other way to declare them: the manual registration
+     * is gone, and an observation never rewrites the declared facts. So
+     * without this door the specs of a character could only be changed in
+     * the database. Two decisions that each make sense on their own left a
+     * hole between them.
+     *
+     * <p>IT REPLACES THE WHOLE SET, not a merge: the answer is "these are the
+     * specializations I play", and a set that only ever grows would keep
+     * claiming specializations the player has given up.
+     *
+     * <p>THE VALIDATION IS THE CONSTRUCTOR'S: a declared set must not be
+     * empty, and every specialization must belong to the class the character
+     * plays. A player cannot declare Frost on a Warlock, and cannot declare
+     * nothing at all - which would leave a character on the board that
+     * matches nothing.
+     *
+     * <p>Identity, owner, Blizzard id, name, realm, region, class, gear and
+     * standings are untouched: this door changes the declaration, and only
+     * the declaration.
+     *
+     * <p>Returns a NEW character. The aggregate is immutable.
+     */
+    public Character declare(Set<Specialization> declaredSpecs) {
+        Objects.requireNonNull(declaredSpecs, "declared specs must not be null");
+        return new Character(id, ownerId, blizzardId, name, realm, region, wowClass, gear,
+                declaredSpecs, standings);
     }
 
     private void ensureSpecsBelongToTheClass() {

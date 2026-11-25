@@ -194,6 +194,11 @@ class PublishListingServiceTest {
                     && listing.isActiveAt(now));
         }
 
+        @Override
+        public java.util.List<ActiveListing> activeListingsOf(CharacterId characterId, Instant now) {
+            return java.util.List.of();
+        }
+
         LfgListing onlySaved() {
             assertThat(saved).hasSize(1);
             return saved.getFirst();

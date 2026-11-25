@@ -63,6 +63,29 @@ interface ListingJpaRepository extends JpaRepository<ListingEntity, UUID> {
                          @Param("now") Instant now);
 
     /**
+     * The character's listings that are ACTIVE and not yet due, with the
+     * specialization each one is pinned to.
+     *
+     * <p>The declaration of a character is checked against these before it
+     * is saved: a listing pinned to a specialization the character no longer
+     * declares is a listing nobody can honour.
+     *
+     * <p>Only the id and the specialization are selected: the question is
+     * "which live listings would this declaration break?", and hydrating the
+     * whole aggregate would load the schedule and the languages for nothing.
+     */
+    @Query("""
+            select l.id, l.spec
+              from ListingEntity l
+             where l.character.id = :characterId
+               and l.status = :active
+               and l.expiresAt > :now
+            """)
+    List<Object[]> findActiveWithSpec(@Param("characterId") UUID characterId,
+                                      @Param("active") ListingStatus active,
+                                      @Param("now") Instant now);
+
+    /**
      * One page of overdue ACTIVE listings, oldest first. The retention sweep
      * closes them through the shared closer, so the page has to be small
      * enough to be a short transaction.

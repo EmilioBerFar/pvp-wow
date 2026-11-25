@@ -1,6 +1,7 @@
 package com.pvpwow.lfg.adapters;
 
 import com.pvpwow.lfg.application.port.in.AcceptJoinRequest;
+import com.pvpwow.lfg.application.port.in.DeclareSpecializations;
 import com.pvpwow.lfg.application.port.in.GetCharacter;
 import com.pvpwow.lfg.application.port.in.GetCurrentPlayer;
 import com.pvpwow.lfg.application.port.in.ImportCharacters;
@@ -22,6 +23,7 @@ import com.pvpwow.lfg.application.port.out.Listings;
 import com.pvpwow.lfg.application.port.out.Players;
 import com.pvpwow.lfg.application.port.out.Seasons;
 import com.pvpwow.lfg.application.service.AcceptJoinRequestService;
+import com.pvpwow.lfg.application.service.DeclareSpecializationsService;
 import com.pvpwow.lfg.application.service.GetCharacterService;
 import com.pvpwow.lfg.application.service.GetCurrentPlayerService;
 import com.pvpwow.lfg.application.service.ImportCharactersService;
@@ -59,6 +61,14 @@ public class WiringConfig {
                                       CurrentPlayerProvider currentPlayer,
                                       Clock clock) {
         return new ImportCharactersService(battleNet, characters, currentPlayer, clock);
+    }
+
+    @Bean
+    DeclareSpecializations declareSpecializations(Characters characters,
+                                                  Listings listings,
+                                                  CurrentPlayerProvider currentPlayer,
+                                                  Clock clock) {
+        return new DeclareSpecializationsService(characters, listings, currentPlayer, clock);
     }
 
     @Bean

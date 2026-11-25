@@ -45,6 +45,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -247,6 +248,36 @@ class JpaListingsIT {
         assertThat(statusOfRequest(request))
                 .as("the request was waiting for an answer that can never come")
                 .isEqualTo("CANCELLED");
+    }
+
+    @Test
+    void theLiveListingsOfACharacterAreReportedWithTheirPinnedSpec() {
+        // The declaration of a character is checked against these, so the
+        // query has to answer with the SPECIALIZATION each listing is pinned
+        // to - not just the ids.
+        Character character = savedCharacter("Frostbolt");
+        LfgListing listing = publish(character, Bracket.THREE_VS_THREE, NOW);
+
+        List<Listings.ActiveListing> live = listings.activeListingsOf(character.id(), NOW);
+
+        assertThat(live).singleElement().satisfies(active -> {
+            assertThat(active.listingId()).isEqualTo(listing.id());
+            assertThat(active.spec()).isEqualTo(Specialization.MAGE_FROST);
+        });
+    }
+
+    @Test
+    void anOverdueListingIsNotLiveAndDoesNotBlockADeclaration() {
+        // "Live" means ACTIVE and not yet due: an overdue row is logically
+        // expired even before the retention sweep marks it, and a listing
+        // that is already dead must not stop the player from declaring.
+        Character character = savedCharacter("Frostbolt");
+        publish(character, Bracket.THREE_VS_THREE, NOW);
+
+        List<Listings.ActiveListing> live = listings.activeListingsOf(
+                character.id(), NOW.plus(Duration.ofHours(25)));
+
+        assertThat(live).isEmpty();
     }
 
     private LfgListing publish(Character character, Bracket bracket, Instant createdAt) {

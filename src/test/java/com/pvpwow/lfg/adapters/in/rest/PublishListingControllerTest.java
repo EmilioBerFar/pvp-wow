@@ -454,5 +454,10 @@ class PublishListingControllerTest {
         public boolean hasActiveFor(CharacterId characterId, Bracket bracket, Instant now) {
             return alreadyActive;
         }
+
+        @Override
+        public java.util.List<ActiveListing> activeListingsOf(CharacterId characterId, Instant now) {
+            return java.util.List.of();
+        }
     }
 }

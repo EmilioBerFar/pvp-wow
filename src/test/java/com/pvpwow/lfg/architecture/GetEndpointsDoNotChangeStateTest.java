@@ -67,10 +67,16 @@ class GetEndpointsDoNotChangeStateTest {
     /**
      * The names that mean "this method writes". A port method with one of
      * these is a writing method.
+     *
+     * <p>"declare" is here because the specializations of a character are
+     * DECLARED by the player and written to the row - the method is named
+     * after the fact, not after the verb. The rule was verified to BITE
+     * against it: a GET handler that declared through this port compiled and
+     * the build stayed green until the name was added here.
      */
     private static final Set<String> WRITING_METHOD_NAMES = Set.of(
             "save", "publish", "delete", "expire", "complete", "withdraw",
-            "close", "remove", "update", "insert", "create", "apply");
+            "close", "remove", "update", "insert", "create", "apply", "declare");
 
     /**
      * The names that mean "this method only reads". A port method with one of

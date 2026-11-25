@@ -119,6 +119,14 @@ curl -X POST 'localhost:8080/api/characters/import?region=EU' -b cookies.txt \
 #         "outcomes":[{"name":"Strongem","realmSlug":"tarren-mill",
 #                      "outcome":"IMPORTED"}]}
 
+# Declare what you are willing to play. The import starts from the active
+# specialization Blizzard reports, but a mage who queues as Frost AND Arcane
+# says so here.
+curl -X PUT localhost:8080/api/characters/<uuid>/specializations -b cookies.txt \
+  -H 'Content-Type: application/json' \
+  -d '{"specs":["MAGE_FROST","MAGE_ARCANE"]}'
+# → 200 {"characterId":"<uuid>","specs":["MAGE_ARCANE","MAGE_FROST"]}
+
 # Publish availability
 curl -X POST localhost:8080/api/listings -b cookies.txt \
   -H 'Content-Type: application/json' \
@@ -196,9 +204,9 @@ com.pvpwow.lfg
 │   └── synergy     SynergyTable (data, not behaviour)
 ├── application     use cases and ports
 │   ├── port.in     SignInWithBattleNet, GetCurrentPlayer, ImportCharacters,
-│   │               PublishListing, SearchBoard, GetCharacter, RequestToJoin,
-│   │               AcceptJoinRequest, RejectJoinRequest, WithdrawJoinRequest,
-│   │               WithdrawListing
+│   │               DeclareSpecializations, PublishListing, SearchBoard,
+│   │               GetCharacter, RequestToJoin, AcceptJoinRequest,
+│   │               RejectJoinRequest, WithdrawJoinRequest, WithdrawListing
 │   ├── port.out    Characters, Listings, BoardListings, ListingLifecycle,
 │   │               Players, Seasons, CurrentPlayerProvider, BattleNetCharacters
 │   ├── service     the orchestration, one per use case
@@ -379,6 +387,30 @@ outcome per character chosen — `IMPORTED`, `REFRESHED`, `SKIPPED` or
 A batch that died because of one member would throw away work the player
 asked for, and would hide the fact that the OTHER four imported fine.
 
+### 12. The player declares what they play — the fourth door
+
+The character arrives from Blizzard with ONE specialization: the active one.
+But a player who queues as Frost AND Arcane is the normal arena case, and
+the board filters and orders by specialization — so with a single declared
+spec, half of what the player wants to play is invisible.
+
+The retirement of the manual registration removed the only place where
+specializations could be declared, and the import did not add a
+replacement: two decisions that each make sense on their own left a hole
+between them. `PUT /api/characters/{id}/specializations` closes it, and the
+aggregate grew a fourth door — `declare(specs)` — that replaces the whole
+set, because the answer is "these are the specializations I play" and a set
+that only ever grew would keep claiming specializations the player has given
+up.
+
+A declaration may not break a live listing. A listing is pinned to one
+specialization at publish time, so dropping that specialization would leave
+a listing nobody can honour — and the board would show a searcher a
+candidate who cannot play the role they were looking for. The answer is a
+422 naming the listing and the specialization: withdraw it first, then
+declare. Only the specializations actually **removed** matter, and a listing
+that is already overdue never blocks anything.
+
 ---
 
 ## Testing
@@ -427,10 +459,10 @@ The working list, with the reasoning behind every decision, lives in
 ## Status
 
 Phase 1, no frontend yet. The API is complete for the main flow: sign in with
-Battle.net, import your characters from Blizzard, publish availability, browse
-the board with filters and pagination, ask to join, accept, reject, withdraw.
-The board is public; everything else needs a session. The React client does
-not exist.
+Battle.net, import your characters from Blizzard, declare the specializations
+you play, publish availability, browse the board with filters and pagination,
+ask to join, accept, reject, withdraw. The board is public; everything else
+needs a session. The React client does not exist.
 
 Every rating on the board was **observed**, not claimed: there is no endpoint
 that creates a character by hand, so the numbers other players filter by are

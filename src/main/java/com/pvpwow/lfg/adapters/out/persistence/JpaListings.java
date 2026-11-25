@@ -3,7 +3,9 @@ package com.pvpwow.lfg.adapters.out.persistence;
 import com.pvpwow.lfg.application.port.out.Listings;
 import com.pvpwow.lfg.domain.character.Bracket;
 import com.pvpwow.lfg.domain.character.CharacterId;
+import com.pvpwow.lfg.domain.character.Specialization;
 import com.pvpwow.lfg.domain.listing.LfgListing;
+import com.pvpwow.lfg.domain.listing.ListingId;
 import com.pvpwow.lfg.domain.listing.ListingOutcomeKind;
 import com.pvpwow.lfg.domain.listing.ListingStatus;
 import com.pvpwow.lfg.domain.shared.DomainRuleViolationException;
@@ -14,6 +16,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 
 /**
  * Listing writes against PostgreSQL. Publication is a single transaction:
@@ -105,6 +109,20 @@ final class JpaListings implements Listings {
         // while writing.
         return reads.read(() ->
                 repository.existsActive(characterId.value(), bracket, ListingStatus.ACTIVE, now));
+    }
+
+    @Override
+    public List<ActiveListing> activeListingsOf(CharacterId characterId, Instant now) {
+        return reads.read(() -> {
+            List<ActiveListing> listings = new java.util.ArrayList<>();
+            for (Object[] row : repository.findActiveWithSpec(
+                    characterId.value(), ListingStatus.ACTIVE, now)) {
+                listings.add(new ActiveListing(
+                        new ListingId((UUID) row[0]),
+                        (Specialization) row[1]));
+            }
+            return listings;
+        });
     }
 
     /**

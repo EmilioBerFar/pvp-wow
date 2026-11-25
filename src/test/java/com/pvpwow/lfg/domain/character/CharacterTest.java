@@ -233,6 +233,84 @@ class CharacterTest {
         assertThat(unranked.ratingFor(Bracket.TWO_VS_TWO)).isEmpty();
     }
 
+    // ---- the fourth door: declare() ----
+
+    @Test
+    void declareReplacesTheSpecsAndNothingElse() {
+        Character frostMage = registerMage(Set.of(Specialization.MAGE_FROST));
+
+        Character dualSpec = frostMage.declare(
+                Set.of(Specialization.MAGE_FROST, Specialization.MAGE_ARCANE));
+
+        assertThat(dualSpec.specs())
+                .containsExactlyInAnyOrder(Specialization.MAGE_FROST, Specialization.MAGE_ARCANE);
+        // The declaration is the only thing this door touches.
+        assertThat(dualSpec.id()).isEqualTo(frostMage.id());
+        assertThat(dualSpec.ownerId()).isEqualTo(frostMage.ownerId());
+        assertThat(dualSpec.blizzardId()).isEqualTo(frostMage.blizzardId());
+        assertThat(dualSpec.name()).isEqualTo(frostMage.name());
+        assertThat(dualSpec.realm()).isEqualTo(frostMage.realm());
+        assertThat(dualSpec.region()).isEqualTo(frostMage.region());
+        assertThat(dualSpec.wowClass()).isEqualTo(frostMage.wowClass());
+        assertThat(dualSpec.gear()).isEqualTo(frostMage.gear());
+        assertThat(dualSpec.standings()).isEqualTo(frostMage.standings());
+    }
+
+    @Test
+    void declareCanRemoveASpecThePlayerGaveUp() {
+        // The answer is "these are the specializations I play", so a set that
+        // only ever grew would keep claiming specializations the player has
+        // given up.
+        Character dualSpec = registerMage(Set.of(
+                Specialization.MAGE_FROST, Specialization.MAGE_ARCANE));
+
+        Character onlyFrost = dualSpec.declare(Set.of(Specialization.MAGE_FROST));
+
+        assertThat(onlyFrost.specs()).containsExactly(Specialization.MAGE_FROST);
+        assertThat(onlyFrost.plays(Specialization.MAGE_ARCANE)).isFalse();
+    }
+
+    @Test
+    void declareRefusesAnEmptySet() {
+        // A character with no specialization matches nothing on the board, so
+        // it cannot exist.
+        Character frostMage = registerMage(Set.of(Specialization.MAGE_FROST));
+
+        assertThatThrownBy(() -> frostMage.declare(Set.of()))
+                .isInstanceOf(DomainRuleViolationException.class);
+    }
+
+    @Test
+    void declareRefusesASpecOfAnotherClass() {
+        Character frostMage = registerMage(Set.of(Specialization.MAGE_FROST));
+
+        assertThatThrownBy(() -> frostMage.declare(Set.of(Specialization.ROGUE_ASSASSINATION)))
+                .isInstanceOf(DomainRuleViolationException.class)
+                .hasMessageContaining("ROGUE_ASSASSINATION");
+    }
+
+    @Test
+    void declareDoesNotMutateTheCharacterItWasCalledOn() {
+        Character frostMage = registerMage(Set.of(Specialization.MAGE_FROST));
+
+        frostMage.declare(Set.of(Specialization.MAGE_ARCANE));
+
+        assertThat(frostMage.specs()).containsExactly(Specialization.MAGE_FROST);
+    }
+
+    @Test
+    void theDeclaredRolesFollowTheDeclaration() {
+        // The roles are DERIVED from the specs, so declaring a healer makes
+        // the character a healer. That is the point of deriving them.
+        Character frostMage = registerMage(Set.of(Specialization.MAGE_FROST));
+
+        Character withArcane = frostMage.declare(
+                Set.of(Specialization.MAGE_FROST, Specialization.MAGE_ARCANE));
+
+        assertThat(withArcane.roles()).containsExactly(Role.RANGED_DPS);
+        assertThat(frostMage.roles()).containsExactly(Role.RANGED_DPS);
+    }
+
     private Character registerMage(Set<Specialization> specs) {
         return Character.register(ownerId(), new BlizzardCharacterId(161996209L), new CharacterName("Frostbolt"),
                 new Realm("Sanguino"), Region.EU, WowClass.MAGE, gear(675),
