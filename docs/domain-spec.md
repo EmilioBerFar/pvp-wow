@@ -1315,6 +1315,102 @@ their account, and picks the ones they want on the board.
   and CI has no business making them; everything on our side of the
   redirect, and everything on our side of the API, is covered.
 
+## WU20 - The React client: board, publish, request, accept
+
+WU19 left a complete API and no way to use it without curl. WU20 builds the
+first client: a React SPA that talks to Spring only over the existing API,
+pays the two debts this phase left explicit (CSRF, the login redirect), and
+adds the reads the client needs that the API does not have yet.
+
+- **THE CLIENT IS REACT, AND FRONTEND AND API SHARE ONE SITE — decided now,
+  not deferred.** The client lives in `frontend/`: Vite + React + TypeScript,
+  with Vitest and Testing Library for its tests. In development the Vite dev
+  server proxies `/api`, `/oauth2` and `/login` to Spring, so the browser sees
+  ONE origin. In production Spring Boot serves the built SPA itself — same
+  origin — or at most the same domain under subdomains. `SameSite=None` is
+  never an option: browsers block third-party cookies and the login would
+  break. The SPA calls the API with relative URLs; no origin is hardcoded.
+- **CSRF IS ON IN THIS UNIT — kept, not a workaround for the origin.** Spring
+  Security's CSRF protection is enabled: the token cookie is readable by the
+  SPA and every mutating call sends it back in the `X-XSRF-TOKEN` header.
+  Same origin plus `SameSite=Lax` would already blunt the attack, but the
+  protection stays by decision: the product may grow to subdomains, and a
+  mutating route must not depend on a cookie attribute for its safety.
+  Every existing mutating MockMvc test acquires the token; the answers they
+  pin do not change.
+- **THE LOGIN REDIRECT POINTS AT THE SPA, NOT AT `/`.** The debt WU18 left
+  explicit is paid here: after a successful login the browser lands on the
+  SPA, from a configured base URL (`pvp.spa.base-url`), which defaults to the
+  dev server. `/` remains the backend's own root and stops being a login
+  destination.
+- **THE BOARD IS PUBLIC, AND IT IS THE FIRST VIEW.** `GET /api/board` with
+  `region` and `bracket` mandatory and `wowClass`, `minRating`,
+  `minItemLevel`, `limit`, `cursor` optional. The view renders keyset
+  pagination honestly: "load more" follows `nextCursor` and stops when it is
+  null, never re-requesting a page it already has. A response that arrives
+  after newer intent — a load more overtaken by a new search — is discarded,
+  never merged into the current page. `gearStale` and
+  `ratingStale` are shown as a warning badge, never hidden; a null rating
+  renders as unranked. `ownerId` is not on the wire and the view does not
+  invent it.
+- **MIS PERSONAJES: THE ONLY NEW READ OF THE UNIT.** `GET /api/characters`
+  answers with the authenticated player's OWN characters — the publish
+  form's source of `characterId`s. Deterministic order (region, then name),
+  each item carrying what the form and the board already know: id, name,
+  realm, region, wowClass, specs, itemLevel with its observation and
+  staleness, and its PvP standing per bracket. The session is the only
+  selector: an anonymous caller gets the same 401 JSON as every other
+  protected route, and there is no way to ask for another player's
+  characters.
+- **PUBLISH SENDS DECLARED FACTS, NOTHING ELSE.** `POST /api/listings` with
+  `characterId`, `bracket`, `spec`, `languages`, and
+  `schedule { zone, windows[day, start, end] }`. No TTL field — expiration is
+  server policy. The form's values are checked by the server, not by the
+  client: presence by Bean Validation, format and business rules by
+  `WireParsing` and the domain; the view renders the 422 `ProblemDetail`
+  verbatim instead of re-implementing a rule. Success is `201 { id }`.
+- **REQUEST TO JOIN IS THE SAME SHAPE.**
+  `POST /api/listings/{listingId}/join-requests { characterId }`, `201 { id }`.
+  The listing id comes from the board, the characterId from mis personajes.
+  The server's answers (404, 422) are displayed as they arrive, never
+  predicted in the client.
+- **THE OWNER SEES THEIR REQUESTS, AND THE REQUESTER SEES THEIRS — two new
+  reads, because acceptance needs discovery.** Without them the owner cannot
+  see nor accept anybody and the product does not do its job, so both belong
+  to WU20:
+  - `GET /api/listings/{listingId}/join-requests` — the requests ON the
+    caller's own listing: the requester's character summary, the status, the
+    timestamps. Owner only: any other caller gets the same 404 a
+    non-existent listing gets (anti-enumeration).
+  - `GET /api/join-requests/mine` — the authenticated player's own requests
+    across listings, each with the listing it asked for and its status
+    (`PENDING`, `ACCEPTED`, `REJECTED`, `CANCELLED`, `EXPIRED`).
+  Both are session-scoped reads: no id in the path can address another
+  player's data. The accept screen lists the incoming requests of the
+  player's own listing and answers each one through the endpoints that
+  already exist: `POST /api/join-requests/{id}/accept` and `.../reject`.
+- **THE UNITS.** T1: the `frontend/` base and the board view (skeleton, dev
+  proxy, filters, keyset paging, staleness badges) with its tests. T2: CSRF
+  on, the login redirect, mis personajes, and the publish form. T3: request
+  to join, the two discovery reads, the accept screen, and the full suite.
+  Every unit ends with `./mvnw test` green and the frontend suite green.
+- **Tests.** Frontend (Vitest + Testing Library): a board page renders,
+  "load more" follows `nextCursor` once and stops at null, a load-more
+  answered after a new search is discarded, a stale flag is visible, a 422
+  from publish is rendered as the server's message, an anonymous mutation
+  carries the CSRF header. Backend:
+  `MyCharactersControllerTest` (only the session's characters, deterministic
+  order, 401 for the anonymous), tests for both discovery reads (the owner
+  sees their listing's requests, another player gets the same 404 as a
+  missing listing, `/mine` returns only the session's requests with their
+  status), `SecurityIT` extended (a mutating call without the token → 403,
+  with it → the previous answer), and a redirect test pinning the login
+  landing on the SPA base URL. Frontend: the accept screen renders incoming
+  requests and the answer each one gives.
+- **What the suite cannot prove.** The production layout itself: a real
+  browser loading the Spring-served build, and the OAuth round trip on a
+  real host with real cookies, belong to WU21's deployment, not to localhost.
+
 ## Error strategy (decided before the application layer)
 
 Errors have three audiences, and each is served at a different layer:
@@ -1363,9 +1459,9 @@ wrong.
 ## Out of scope (do not build)
 
 The domain-phase exclusions — ports, repositories, use cases, controllers —
-are no longer excluded: that phase is complete. Still out of scope until their
-own steps: stored Battle.net refresh tokens, CSRF protection for a
-cross-origin client, React.
+are no longer excluded: that phase is complete. Still out of scope until its
+own step: stored Battle.net refresh tokens. React and the CSRF protection it
+brings are WU20's step, now specified above.
 
 The Blizzard API client is no longer excluded: WU19 built it, for the import
 and nothing else. What stays out of scope is the BACKGROUND SYNC - a job that
