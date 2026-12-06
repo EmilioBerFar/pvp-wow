@@ -23,12 +23,9 @@ import org.springframework.security.web.SecurityFilterChain;
  * password in this product belongs to Battle.net, and duplicating it here
  * would be inventing a second identity system.
  *
- * <p>CSRF is disabled, and that is a decision rather than an oversight: the
- * session cookie is {@code SameSite=Lax} (see application.yml), so a
- * cross-site POST arrives without it and is anonymous; no state-changing
- * route is a GET, so the Lax hole (top-level GET navigation) has nothing to
- * exploit. When WU20 gives the SPA a separate origin, this is the line to
- * revisit - at that point the cookie becomes cross-site and CSRF comes back.
+ * <p>CSRF stays ON for the same-site SPA: the token cookie is readable by
+ * JavaScript, and mutations must return it in the X-XSRF-TOKEN header. The
+ * session cookie's SameSite=Lax attribute is a second barrier, not the guard.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
@@ -54,7 +51,9 @@ final class SecurityConfig {
                                 response.setStatus(HttpServletResponse.SC_NO_CONTENT)))
                 .exceptionHandling(failure -> failure
                         .authenticationEntryPoint(new JsonAuthenticationEntryPoint(json)))
-                .csrf(AbstractHttpConfigurer::disable)
+                // Security 7's SPA defaults: readable XSRF-TOKEN cookie
+                // and plain X-XSRF-TOKEN header resolution.
+                .csrf(csrf -> csrf.spa())
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable);
         return http.build();

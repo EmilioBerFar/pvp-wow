@@ -41,12 +41,12 @@ final class BattleNetSignInHandler implements AuthenticationSuccessHandler {
     private static final String FALLBACK_NAME_CLAIM = "preferred_username";
 
     private final SignInWithBattleNet signIn;
-    private final String afterLogin;
+    private final String spaBaseUrl;
 
     BattleNetSignInHandler(SignInWithBattleNet signIn,
-                           @Value("${pvp.auth.after-login:/}") String afterLogin) {
+                           @Value("${pvp.spa.base-url:/}") String spaBaseUrl) {
         this.signIn = signIn;
-        this.afterLogin = afterLogin;
+        this.spaBaseUrl = spaBaseUrl;
     }
 
     @Override
@@ -75,7 +75,7 @@ final class BattleNetSignInHandler implements AuthenticationSuccessHandler {
                         new BattleTag(tag)));
         request.getSession(true).setAttribute(
                 SessionCurrentPlayerProvider.PLAYER_ID_ATTRIBUTE, playerId.value());
-        response.sendRedirect(afterLogin);
+        response.sendRedirect(spaBaseUrl);
     }
 
     /**

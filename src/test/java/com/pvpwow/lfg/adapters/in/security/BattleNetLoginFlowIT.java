@@ -201,8 +201,8 @@ class BattleNetLoginFlowIT {
         // A failed login redirects to /login?error. A successful one lands on
         // the application.
         assertThat(callback.getResponse().getRedirectedUrl())
-                .as("a failed login would redirect to /login?error")
-                .doesNotContain("error");
+                .as("a successful login lands on the SPA, same origin by default")
+                .isEqualTo("/");
     }
 
     private List<String> sessionAttributesContainingTheSecret() {

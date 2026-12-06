@@ -51,6 +51,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -91,6 +92,7 @@ class PublishListingControllerTest {
     @Test
     void publishesAValidListingAndAnswers201WithTheIdAndNoLocation() throws Exception {
         mockMvc.perform(post("/api/listings")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request(CHARACTER_ID, "2v2", "MONDAY", "18:00", "22:00")))
                 .andExpect(status().isCreated())
@@ -114,6 +116,7 @@ class PublishListingControllerTest {
         ((FakeListings) listings).alreadyActive = true;
 
         mockMvc.perform(post("/api/listings")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request(CHARACTER_ID, "2v2", "MONDAY", "18:00", "22:00")))
                 .andExpect(status().isUnprocessableEntity())
@@ -124,6 +127,7 @@ class PublishListingControllerTest {
     @Test
     void anUnknownBracketIsA422NamingTheValidOnes() throws Exception {
         mockMvc.perform(post("/api/listings")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request(CHARACTER_ID, "5v5", "MONDAY", "18:00", "22:00")))
                 .andExpect(status().isUnprocessableEntity())
@@ -133,6 +137,7 @@ class PublishListingControllerTest {
     @Test
     void aWindowThatEndsBeforeItStartsIsA422() throws Exception {
         mockMvc.perform(post("/api/listings")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request(CHARACTER_ID, "2v2", "MONDAY", "22:00", "18:00")))
                 .andExpect(status().isUnprocessableEntity())
@@ -145,6 +150,7 @@ class PublishListingControllerTest {
         ((FakeCharacters) characters).store(characterOwnedBy(new PlayerId(UUID.randomUUID())));
 
         mockMvc.perform(post("/api/listings")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request(CHARACTER_ID, "2v2", "MONDAY", "18:00", "22:00")))
                 .andExpect(status().isNotFound())
@@ -164,6 +170,7 @@ class PublishListingControllerTest {
     @MethodSource("requiredFields")
     void aMissingRequiredFieldIsA422(String field, String body, String detail) throws Exception {
         mockMvc.perform(post("/api/listings")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isUnprocessableEntity())

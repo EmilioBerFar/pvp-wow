@@ -22,6 +22,7 @@ import org.testcontainers.utility.DockerImageName;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -133,6 +134,7 @@ class ImportCharactersIT {
 
         mockMvc.perform(AuthenticatedCaller.signedIn(
                         post("/api/characters/import?region=EU"), playerId)
+                        .with(csrf())
                         .contentType("application/json")
                         .content("""
                                 {"characters": [
@@ -172,6 +174,7 @@ class ImportCharactersIT {
 
         mockMvc.perform(AuthenticatedCaller.signedIn(
                         post("/api/characters/import?region=EU"), playerId)
+                        .with(csrf())
                         .contentType("application/json")
                         .content("""
                                 {"characters": [
@@ -201,6 +204,7 @@ class ImportCharactersIT {
 
         mockMvc.perform(AuthenticatedCaller.signedIn(
                         post("/api/characters/import?region=EU"), playerId)
+                        .with(csrf())
                         .contentType("application/json")
                         .content("""
                                 {"characters": [
@@ -230,6 +234,7 @@ class ImportCharactersIT {
 
         mockMvc.perform(AuthenticatedCaller.signedIn(
                         post("/api/characters/import?region=EU"), playerId)
+                        .with(csrf())
                         .contentType("application/json")
                         .content("""
                                 {"characters": [{"blizzardId": 424242}]}
@@ -253,6 +258,7 @@ class ImportCharactersIT {
     private void importIt(UUID playerId, long blizzardId) throws Exception {
         mockMvc.perform(AuthenticatedCaller.signedIn(
                         post("/api/characters/import?region=EU"), playerId)
+                        .with(csrf())
                         .contentType("application/json")
                         .content("""
                                 {"characters": [

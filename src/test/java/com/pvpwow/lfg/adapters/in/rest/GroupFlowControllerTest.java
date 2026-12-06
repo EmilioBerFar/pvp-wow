@@ -58,6 +58,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -106,6 +107,7 @@ class GroupFlowControllerTest {
         LfgListing listing = ((FakeLifecycle) lifecycle).storeListing(character(OTHER_CHARACTER, OTHER));
 
         mockMvc.perform(post("/api/listings/{id}/join-requests", listing.id().value())
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"characterId\": \"%s\"}".formatted(CHARACTER.value())))
                 .andExpect(status().isCreated())
@@ -117,6 +119,7 @@ class GroupFlowControllerTest {
         LfgListing listing = ((FakeLifecycle) lifecycle).storeListing(character(CHARACTER, CALLER));
 
         mockMvc.perform(post("/api/listings/{id}/join-requests", listing.id().value())
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"characterId\": \"%s\"}".formatted(CHARACTER.value())))
                 .andExpect(status().isUnprocessableEntity())
@@ -129,6 +132,7 @@ class GroupFlowControllerTest {
         LfgListing listing = ((FakeLifecycle) lifecycle).storeListing(character(CHARACTER, CALLER));
 
         mockMvc.perform(post("/api/listings/{id}/join-requests", listing.id().value())
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isUnprocessableEntity());
@@ -137,6 +141,7 @@ class GroupFlowControllerTest {
     @Test
     void aMalformedIdentifierIsA400() throws Exception {
         mockMvc.perform(post("/api/listings/not-a-uuid/join-requests")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"characterId\": \"%s\"}".formatted(CHARACTER.value())))
                 .andExpect(status().isBadRequest())
@@ -149,7 +154,8 @@ class GroupFlowControllerTest {
         JoinRequest request = ((FakeLifecycle) lifecycle).storeRequest(
                 OTHER_CHARACTER, listing.id());
 
-        mockMvc.perform(post("/api/join-requests/{id}/accept", request.id().value()))
+        mockMvc.perform(post("/api/join-requests/{id}/accept", request.id().value())
+                        .with(csrf()))
                 .andExpect(status().isNoContent());
     }
 
@@ -159,7 +165,8 @@ class GroupFlowControllerTest {
         JoinRequest request = ((FakeLifecycle) lifecycle).storeRequest(
                 OTHER_CHARACTER, listing.id());
 
-        mockMvc.perform(post("/api/join-requests/{id}/reject", request.id().value()))
+        mockMvc.perform(post("/api/join-requests/{id}/reject", request.id().value())
+                        .with(csrf()))
                 .andExpect(status().isNoContent());
     }
 
@@ -168,7 +175,8 @@ class GroupFlowControllerTest {
         JoinRequest request = ((FakeLifecycle) lifecycle).storeRequest(
                 CHARACTER, new ListingId(UUID.randomUUID()));
 
-        mockMvc.perform(post("/api/join-requests/{id}/withdraw", request.id().value()))
+        mockMvc.perform(post("/api/join-requests/{id}/withdraw", request.id().value())
+                        .with(csrf()))
                 .andExpect(status().isNoContent());
     }
 
@@ -176,13 +184,15 @@ class GroupFlowControllerTest {
     void withdrawingAListingAnswers204() throws Exception {
         LfgListing listing = ((FakeLifecycle) lifecycle).storeListing(character(CHARACTER, CALLER));
 
-        mockMvc.perform(delete("/api/listings/{id}", listing.id().value()))
+        mockMvc.perform(delete("/api/listings/{id}", listing.id().value())
+                        .with(csrf()))
                 .andExpect(status().isNoContent());
     }
 
     @Test
     void anAbsentJoinRequestIs404() throws Exception {
-        mockMvc.perform(post("/api/join-requests/{id}/accept", UUID.randomUUID()))
+        mockMvc.perform(post("/api/join-requests/{id}/accept", UUID.randomUUID())
+                        .with(csrf()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Join request not found"));
     }

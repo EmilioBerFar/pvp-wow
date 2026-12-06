@@ -1340,9 +1340,44 @@ adds the reads the client needs that the API does not have yet.
   pin do not change.
 - **THE LOGIN REDIRECT POINTS AT THE SPA, NOT AT `/`.** The debt WU18 left
   explicit is paid here: after a successful login the browser lands on the
-  SPA, from a configured base URL (`pvp.spa.base-url`), which defaults to the
-  dev server. `/` remains the backend's own root and stops being a login
+  SPA, from a configured base URL (`pvp.spa.base-url`), which defaults to `/` (same origin,
+  as in production) and is `http://localhost:5173` only in development via
+  `PVP_SPA_BASE_URL`. The backend's own root stops being a login
   destination.
+- **THE DEVELOPMENT ORIGIN IS ONE ORIGIN — AND THE BROWSER PROVES IT, NOT
+  THE THEORY.** This was verified on the wire before anything was written,
+  because the intuition about cookies is wrong in a way that hides the real
+  fault. Three facts, measured with a real browser against the real Vite
+  proxy:
+  1. *Cookies are keyed by host, not by host and port.* A `SESSION` cookie
+     set by `localhost:8080` IS sent by the browser to `localhost:5173`.
+     SameSite compares host and scheme, not port. So the session survives
+     the proxy with no `Domain`, no `SameSite=None` and no CORS. The
+     session cookie therefore stays host-only and `SameSite=Lax`.
+  2. *Vite rewrites the `Host` header to the target.* Vite sets
+     `changeOrigin: true` whenever the proxy target is a plain string, so
+     the backend sees `Host: localhost:8080` even when the request arrived
+     at `localhost:5173`. The measured header was identical in both cases.
+  3. *Therefore `{baseUrl}` expands to `:8080`, and the OAuth `redirect_uri`
+     is `http://localhost:8080/login/oauth2/code/battle-net`.* The login
+     starts at `localhost:5173` and the callback lands at
+     `localhost:8080` — the browser leaves the dev origin, which breaks
+     the "one origin" rule the SPA depends on.
+  The fix is NOT to change the cookie: it is to make the callback come back
+  to the origin the browser is on. `pvp.spa.base-url` is what the backend
+  redirects to after a successful login; the OAuth `redirect_uri` is
+  derived from the request, so the dev proxy must stop the rewrite. Two
+  ways, and the second is the honest one:
+  - `changeOrigin: false` on the Vite proxy, so `Host` stays
+    `localhost:5173` and `{baseUrl}` expands to the dev origin. Vite must
+    then be configured with an explicit object target, because the string
+    form forces `changeOrigin: true`.
+  - Or the `redirect-uri` is configured explicitly per environment instead
+    of being expanded from `{baseUrl}`, so the registered callback is the
+    dev origin by configuration rather than by accident.
+  Either way the rule to keep: **the callback URL and the login landing
+  URL must be the same origin the browser is on**, or the session and the
+  `XSRF-TOKEN` cookie are read by an origin that never had them.
 - **THE BOARD IS PUBLIC, AND IT IS THE FIRST VIEW.** `GET /api/board` with
   `region` and `bracket` mandatory and `wowClass`, `minRating`,
   `minItemLevel`, `limit`, `cursor` optional. The view renders keyset

@@ -19,6 +19,7 @@ import org.testcontainers.utility.DockerImageName;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -79,6 +80,7 @@ class SecurityIT {
                         "Not signed in: start the login at GET /oauth2/authorization/battle-net"));
 
         mockMvc.perform(post("/api/characters")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name": "Frostbolt", "realm": "Sanguino", "region": "EU",

@@ -26,8 +26,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class BattleNetSignInHandlerTest {
 
+    private static final String SPA_URL = "http://localhost:5173";
+
     private final RecordingSignIn signIn = new RecordingSignIn();
-    private final BattleNetSignInHandler handler = new BattleNetSignInHandler(signIn, "/");
+    private final BattleNetSignInHandler handler = new BattleNetSignInHandler(signIn, SPA_URL);
 
     @Test
     void signsInWithTheSubClaimAndPutsThePlayerInTheSession() throws Exception {
@@ -43,7 +45,7 @@ class BattleNetSignInHandlerTest {
         assertThat(request.getSession(false)
                 .getAttribute(SessionCurrentPlayerProvider.PLAYER_ID_ATTRIBUTE))
                 .isEqualTo(signIn.playerId.value());
-        assertThat(response.getRedirectedUrl()).isEqualTo("/");
+        assertThat(response.getRedirectedUrl()).isEqualTo(SPA_URL);
     }
 
     @Test

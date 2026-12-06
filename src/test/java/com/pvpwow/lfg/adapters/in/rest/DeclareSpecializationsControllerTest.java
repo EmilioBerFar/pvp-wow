@@ -40,6 +40,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -81,6 +82,7 @@ class DeclareSpecializationsControllerTest {
         characters.store(character(OWNER, Set.of(Specialization.MAGE_FROST)));
 
         mockMvc.perform(put("/api/characters/" + CHARACTER_ID.value() + "/specializations")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"specs": ["MAGE_FROST", "MAGE_ARCANE"]}
@@ -98,6 +100,7 @@ class DeclareSpecializationsControllerTest {
                 Specialization.MAGE_FROST, Specialization.MAGE_ARCANE)));
 
         mockMvc.perform(put("/api/characters/" + CHARACTER_ID.value() + "/specializations")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"specs": ["MAGE_FROST"]}
@@ -112,6 +115,7 @@ class DeclareSpecializationsControllerTest {
         characters.store(character(OWNER, Set.of(Specialization.MAGE_FROST)));
 
         mockMvc.perform(put("/api/characters/" + CHARACTER_ID.value() + "/specializations")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"specs": []}
@@ -124,6 +128,7 @@ class DeclareSpecializationsControllerTest {
         characters.store(character(OWNER, Set.of(Specialization.MAGE_FROST)));
 
         mockMvc.perform(put("/api/characters/" + CHARACTER_ID.value() + "/specializations")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isUnprocessableEntity());
@@ -134,6 +139,7 @@ class DeclareSpecializationsControllerTest {
         characters.store(character(OWNER, Set.of(Specialization.MAGE_FROST)));
 
         mockMvc.perform(put("/api/characters/" + CHARACTER_ID.value() + "/specializations")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"specs": ["NECROMANCY"]}
@@ -148,6 +154,7 @@ class DeclareSpecializationsControllerTest {
         characters.store(character(OWNER, Set.of(Specialization.MAGE_FROST)));
 
         mockMvc.perform(put("/api/characters/" + CHARACTER_ID.value() + "/specializations")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"specs": ["ROGUE_ASSASSINATION"]}
@@ -184,6 +191,7 @@ class DeclareSpecializationsControllerTest {
      */
     private Map<String, Object> notFoundProblem(String id) throws Exception {
         String body = mockMvc.perform(put("/api/characters/{id}/specializations", id)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"specs": ["MAGE_ARCANE"]}
@@ -206,6 +214,7 @@ class DeclareSpecializationsControllerTest {
                 new ListingId(UUID.randomUUID()), Specialization.MAGE_FROST));
 
         mockMvc.perform(put("/api/characters/" + CHARACTER_ID.value() + "/specializations")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"specs": ["MAGE_ARCANE"]}
@@ -221,6 +230,7 @@ class DeclareSpecializationsControllerTest {
                 new ListingId(UUID.randomUUID()), Specialization.MAGE_FROST));
 
         mockMvc.perform(put("/api/characters/" + CHARACTER_ID.value() + "/specializations")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"specs": ["MAGE_FROST", "MAGE_ARCANE"]}

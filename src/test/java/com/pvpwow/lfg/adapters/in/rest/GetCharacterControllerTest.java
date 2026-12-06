@@ -40,6 +40,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -105,6 +106,7 @@ class GetCharacterControllerTest {
     @Test
     void aSyntacticallyBrokenBodyIsA400NotA422() throws Exception {
         mockMvc.perform(post("/api/listings")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"characterId\": "))
                 .andExpect(status().isBadRequest())
@@ -119,6 +121,7 @@ class GetCharacterControllerTest {
     @Test
     void aMalformedBodyNeverLeaksTheParser() throws Exception {
         mockMvc.perform(post("/api/listings")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"characterId\": \"x\",}"))
                 .andExpect(status().isBadRequest())

@@ -76,8 +76,8 @@ server:
       # The session IS the credential: no cookie, no identity. SameSite=Lax
       # rather than Strict because the OAuth callback is a cross-site
       # top-level navigation that must still carry the session that holds the
-      # pending authorization request. Lax is also what makes CSRF-safe
-      # behaviour the default here (see SecurityConfig).
+      # pending authorization request. CSRF remains enabled independently;
+      # the SPA returns the XSRF-TOKEN cookie in X-XSRF-TOKEN (SecurityConfig).
       cookie:
         http-only: true
         same-site: lax
@@ -85,10 +85,11 @@ server:
       timeout: 8h
 
 pvp:
-  auth:
-    # Where the browser lands after a successful login. The API is the product
-    # today; WU20 will point this at the SPA.
-    after-login: /
+  spa:
+    # Where the browser lands after login. "/" = same origin, which is what
+    # production is. In development the SPA is on Vite's origin: set
+    # PVP_SPA_BASE_URL=http://localhost:5173 (see README).
+    base-url: ${PVP_SPA_BASE_URL:/}
   # Bootstrap: self-reported ratings are stamped with this season id.
   # TODO(verify): set the real current season id — the Blizzard sync will
   # own this fact when it arrives.

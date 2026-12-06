@@ -69,6 +69,31 @@ development over `http://localhost` needs one extra variable:
 export SESSION_COOKIE_SECURE=false     # only for local http:// development
 ```
 
+### Development with the React client
+
+The SPA runs on Vite (`http://localhost:5173`) and proxies `/api`, `/oauth2`
+and `/login` to Spring, so the browser only ever sees one origin. Three things
+make that work:
+
+1. Plain-HTTP session cookie: `SESSION_COOKIE_SECURE=false`.
+2. Land on the dev server after login instead of the backend's `/`:
+   `PVP_SPA_BASE_URL=http://localhost:5173`. The default is `/` (same origin,
+   which is what production is), so nothing is needed there.
+3. Register this redirect URI in the Battle.net client, because the login
+   starts on the dev origin and the callback must come back to it:
+   `http://localhost:5173/login/oauth2/code/battle-net`
+
+```powershell
+$env:SESSION_COOKIE_SECURE = 'false'
+$env:PVP_SPA_BASE_URL = 'http://localhost:5173'
+./mvnw spring-boot:run          # API on :8080
+cd frontend; npm run dev        # SPA on :5173
+```
+
+Always open `http://localhost:5173`, never `:8080`: the proxy keeps the
+`Host` header (`changeOrigin: false`) so Spring builds the callback URL from
+the origin the browser is on.
+
 Sessions live in PostgreSQL, not in the heap of the server, so a restart does
 not log everybody out and a second instance sees the sessions of the first.
 
