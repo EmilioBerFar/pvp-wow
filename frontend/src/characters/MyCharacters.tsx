@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ApiError } from '../api/http';
+import PublishForm from '../listings/PublishForm';
 import { fetchMyCharacters, type MyCharacter } from './api';
 
 type State =
@@ -54,6 +55,9 @@ export default function MyCharacters() {
             </li>
           ))}
         </ul>
+      )}
+      {state.kind === 'loaded' && state.characters.length > 0 && (
+        <PublishForm characters={state.characters} />
       )}
     </section>
   );
