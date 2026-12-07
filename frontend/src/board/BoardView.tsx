@@ -27,7 +27,11 @@ export default function BoardView() {
   const [minRating, setMinRating] = useState('');
   const [minItemLevel, setMinItemLevel] = useState('');
   const [items, setItems] = useState<BoardItem[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  // The cursor travels with the query that produced it: filters edited but
+  // not yet searched must not reach the next page.
+  const [next, setNext] = useState<{ query: BoardQuery; cursor: string } | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   // Every search invalidates the pages still in flight: a load more (or an
@@ -51,7 +55,7 @@ export default function BoardView() {
       const page = await fetchBoard(query);
       if (gen !== generation.current) return;
       setItems(page.items);
-      setNextCursor(page.nextCursor);
+      setNext(page.nextCursor ? { query, cursor: page.nextCursor } : null);
     } catch (failure) {
       if (gen !== generation.current) return;
       setError((failure as Error).message);
@@ -61,15 +65,17 @@ export default function BoardView() {
   }
 
   async function loadMore() {
-    if (!nextCursor) return;
+    if (!next) return;
     const gen = generation.current;
     setLoading(true);
     setError(null);
     try {
-      const page = await fetchBoard(query, nextCursor);
+      const page = await fetchBoard(next.query, next.cursor);
       if (gen !== generation.current) return;
       setItems((current) => [...current, ...page.items]);
-      setNextCursor(page.nextCursor);
+      setNext(
+        page.nextCursor ? { query: next.query, cursor: page.nextCursor } : null,
+      );
     } catch (failure) {
       if (gen !== generation.current) return;
       setError((failure as Error).message);
@@ -169,7 +175,7 @@ export default function BoardView() {
         ))}
       </ul>
 
-      {nextCursor && (
+      {next && (
         <button
           type="button"
           disabled={loading}

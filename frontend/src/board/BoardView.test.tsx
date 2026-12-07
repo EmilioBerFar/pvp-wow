@@ -145,6 +145,23 @@ describe('BoardView', () => {
     );
   });
 
+  it('loads more with the searched filters, not the unsubmitted ones', async () => {
+    fetchMock.mockResolvedValue(ok(page([item()], 'cursor-1')));
+
+    render(<BoardView />);
+    expect(await screen.findByText('Frostbolt')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Min rating'), {
+      target: { value: '2000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    await act(async () => {});
+
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/board?region=EU&bracket=2v2&cursor=cursor-1',
+    );
+  });
+
   it('discards a load-more answered after the filters changed', async () => {
     let resolveLoadMore!: (response: Response) => void;
     const fresh = item({
