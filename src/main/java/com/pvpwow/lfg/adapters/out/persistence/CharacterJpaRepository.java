@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -62,4 +63,13 @@ interface CharacterJpaRepository extends JpaRepository<CharacterEntity, UUID> {
     Optional<CharacterEntity> findByBlizzardCharacterId(@Param("region") Region region,
                                                         @Param("blizzardCharacterId")
                                                         long blizzardCharacterId);
+
+    /** The owner's characters; the order is decided here, in SQL. */
+    @Query("""
+            select c
+            from CharacterEntity c
+            where c.ownerId = :ownerId
+            order by c.region, lower(c.name), c.id
+            """)
+    List<CharacterEntity> findByOwnerOrdered(@Param("ownerId") UUID ownerId);
 }

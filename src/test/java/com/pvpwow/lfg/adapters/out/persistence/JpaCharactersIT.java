@@ -1,6 +1,7 @@
 package com.pvpwow.lfg.adapters.out.persistence;
 
 import com.pvpwow.lfg.application.port.out.Characters;
+import com.pvpwow.lfg.application.port.out.OwnedCharacters;
 import com.pvpwow.lfg.application.port.out.Players;
 import com.pvpwow.lfg.domain.character.BlizzardCharacterId;
 import com.pvpwow.lfg.domain.character.Bracket;
@@ -74,6 +75,9 @@ class JpaCharactersIT {
 
     @Autowired
     private Characters characters;
+
+    @Autowired
+    private OwnedCharacters ownedCharacters;
 
     @Autowired
     private Players players;
@@ -200,6 +204,29 @@ class JpaCharactersIT {
         assertThatThrownBy(() -> characters.save(ranked("frostbolt")))
                 .as("WoW will not let you own the same toon twice by recasing it")
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void listsOnlyTheOwnersCharactersOrderedByRegionThenNameIgnoringCase() {
+        PlayerId other = new PlayerId(UUID.randomUUID());
+        PlayersFixture.ensure(players, other);
+        Character bravo = saved("bravo");
+        Character alpha = saved("Alpha");
+        Character us = Character.register(PLAYER, new BlizzardCharacterId(nextBlizzardId()),
+                new CharacterName("Aaa"), new Realm("Sanguino"), Region.US, WowClass.MAGE,
+                new GearSnapshot(new ItemLevel(675), OBSERVED_AT),
+                Set.of(Specialization.MAGE_FROST), Map.of());
+        characters.save(us);
+        characters.save(Character.register(other, new BlizzardCharacterId(nextBlizzardId()),
+                new CharacterName("Zed"), new Realm("Sanguino"), Region.EU, WowClass.MAGE,
+                new GearSnapshot(new ItemLevel(675), OBSERVED_AT),
+                Set.of(Specialization.MAGE_FROST), Map.of()));
+
+        var mine = ownedCharacters.findByOwner(PLAYER);
+
+        // Region as stored (EU before US), then name without case.
+        assertThat(mine).extracting(Character::id)
+                .containsExactly(alpha.id(), bravo.id(), us.id());
     }
 
     /**

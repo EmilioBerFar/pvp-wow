@@ -185,6 +185,11 @@ class GetCharacterControllerTest {
             return new GetCharacterService(characters, currentPlayer);
         }
 
+        @Bean
+        com.pvpwow.lfg.application.port.in.ListMyCharacters listMyCharacters() {
+            return java.util.List::of;
+        }
+
         /**
          * The publication endpoint is loaded too, only so the malformed-body
          * contract can be proven on a real POST body. It never reaches the

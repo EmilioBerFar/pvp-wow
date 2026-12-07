@@ -2,12 +2,14 @@ package com.pvpwow.lfg.adapters.in.rest;
 
 import com.pvpwow.lfg.application.error.ResourceNotFoundException;
 import com.pvpwow.lfg.application.port.in.GetCharacter;
+import com.pvpwow.lfg.application.port.in.ListMyCharacters;
 import com.pvpwow.lfg.domain.character.CharacterId;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -21,8 +23,17 @@ public final class GetCharacterController {
 
     private final GetCharacter getCharacter;
 
-    public GetCharacterController(GetCharacter getCharacter) {
+    private final ListMyCharacters listMyCharacters;
+
+    public GetCharacterController(GetCharacter getCharacter, ListMyCharacters listMyCharacters) {
         this.getCharacter = getCharacter;
+        this.listMyCharacters = listMyCharacters;
+    }
+
+    /** The caller's own characters: the publish form's source of ids. */
+    @GetMapping
+    List<MyCharacterResponse> mine() {
+        return listMyCharacters.list().stream().map(MyCharacterResponse::from).toList();
     }
 
     @GetMapping("/{characterId}")

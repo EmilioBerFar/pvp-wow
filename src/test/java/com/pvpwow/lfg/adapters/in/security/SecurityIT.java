@@ -79,6 +79,10 @@ class SecurityIT {
                 .andExpect(jsonPath("$.detail").value(
                         "Not signed in: start the login at GET /oauth2/authorization/battle-net"));
 
+        mockMvc.perform(get("/api/characters"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+
         mockMvc.perform(post("/api/characters")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)

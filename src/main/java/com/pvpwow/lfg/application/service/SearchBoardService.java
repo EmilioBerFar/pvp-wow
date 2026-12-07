@@ -5,10 +5,10 @@ import com.pvpwow.lfg.application.port.out.BoardListings;
 import com.pvpwow.lfg.application.port.out.BoardListings.BoardSlice;
 import com.pvpwow.lfg.application.port.out.BoardListings.SearchCriteria;
 import com.pvpwow.lfg.application.port.out.Seasons;
+import com.pvpwow.lfg.domain.character.EvidenceFreshness;
 import com.pvpwow.lfg.domain.character.PvpSeason;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -27,8 +27,6 @@ import java.util.Objects;
  */
 public final class SearchBoardService implements SearchBoard {
 
-    private static final Duration MAX_EVIDENCE_AGE = Duration.ofDays(30);
-
     private final BoardListings boardListings;
     private final Seasons seasons;
     private final Clock clock;
@@ -42,7 +40,7 @@ public final class SearchBoardService implements SearchBoard {
     @Override
     public BoardPage search(SearchBoardQuery query) {
         Instant now = clock.instant();
-        Instant evidenceFreshAfter = now.minus(MAX_EVIDENCE_AGE);
+        Instant evidenceFreshAfter = EvidenceFreshness.freshAfter(now);
         PvpSeason currentSeason = seasons.current();
 
         SearchCriteria criteria = new SearchCriteria(query.region(), query.bracket(),

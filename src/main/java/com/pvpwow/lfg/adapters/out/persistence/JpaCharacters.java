@@ -1,17 +1,20 @@
 package com.pvpwow.lfg.adapters.out.persistence;
 
 import com.pvpwow.lfg.application.port.out.Characters;
+import com.pvpwow.lfg.application.port.out.OwnedCharacters;
 import com.pvpwow.lfg.domain.character.BlizzardCharacterId;
 import com.pvpwow.lfg.domain.character.Character;
 import com.pvpwow.lfg.domain.character.CharacterId;
 import com.pvpwow.lfg.domain.character.CharacterName;
 import com.pvpwow.lfg.domain.character.Realm;
 import com.pvpwow.lfg.domain.character.Region;
+import com.pvpwow.lfg.domain.player.PlayerId;
 import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -37,7 +40,7 @@ import java.util.Optional;
  * boundary visible instead of magical.
  */
 @Component
-final class JpaCharacters implements Characters {
+final class JpaCharacters implements Characters, OwnedCharacters {
 
     private final CharacterJpaRepository repository;
     private final EntityManager entityManager;
@@ -77,5 +80,12 @@ final class JpaCharacters implements Characters {
         return reads.read(() ->
                 repository.findByBlizzardCharacterId(region, blizzardId.value())
                         .map(CharacterEntityMapper::toDomain));
+    }
+
+    @Override
+    public List<Character> findByOwner(PlayerId owner) {
+        return reads.read(() -> repository.findByOwnerOrdered(owner.value()).stream()
+                .map(CharacterEntityMapper::toDomain)
+                .toList());
     }
 }

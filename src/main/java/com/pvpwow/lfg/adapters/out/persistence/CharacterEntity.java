@@ -16,6 +16,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.MapKeyEnumerated;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.BatchSize;
 
 import java.time.Instant;
 import java.util.HashMap;
@@ -76,6 +77,7 @@ class CharacterEntity {
     private long blizzardCharacterId;
 
     @ElementCollection(fetch = FetchType.EAGER)
+    @BatchSize(size = 50)
     @CollectionTable(name = "character_specs",
             joinColumns = @JoinColumn(name = "character_id"))
     @Column(name = "spec", nullable = false)
@@ -83,6 +85,7 @@ class CharacterEntity {
     private Set<Specialization> specs = new HashSet<>();
 
     @ElementCollection(fetch = FetchType.EAGER)
+    @BatchSize(size = 50)
     @CollectionTable(name = "character_standings",
             joinColumns = @JoinColumn(name = "character_id"))
     @MapKeyEnumerated(EnumType.STRING)
