@@ -1,6 +1,7 @@
 package com.pvpwow.lfg.adapters.out.persistence;
 
 import com.pvpwow.lfg.application.port.out.Characters;
+import com.pvpwow.lfg.application.port.out.ListingJoinRequests;
 import com.pvpwow.lfg.application.port.out.ListingLifecycle;
 import com.pvpwow.lfg.application.port.out.Listings;
 import com.pvpwow.lfg.application.port.out.Players;
@@ -95,6 +96,9 @@ class JpaListingLifecycleIT {
 
     @Autowired
     private ListingLifecycle lifecycle;
+
+    @Autowired
+    private ListingJoinRequests joinRequests;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -296,6 +300,29 @@ class JpaListingLifecycleIT {
         assertThatThrownBy(() -> pendingRequest(otherCharacter.id(), listing, OWNER))
                 .as("a player cannot ask twice for the same listing, not even with another character")
                 .isInstanceOf(RuntimeException.class);
+    }
+
+    @Test
+    void aListingsRequestsComeOldestFirstAndOnlyItsOwn() {
+        Character owner = savedCharacter("Frostbolt", OWNER);
+        LfgListing listing = publish(owner, Bracket.THREE_VS_THREE);
+        LfgListing other = publish(owner, Bracket.TWO_VS_TWO);
+        JoinRequest newer = JoinRequest.request(
+                savedCharacter("Ember", REQUESTER_OWNER).id(), listing.id(),
+                NOW.plusSeconds(60), listing.expiresAt());
+        JoinRequest older = JoinRequest.request(
+                savedCharacter("Cinder", new PlayerId(UUID.randomUUID())).id(), listing.id(),
+                NOW, listing.expiresAt());
+        lifecycle.save(newer);
+        lifecycle.save(older);
+        pendingRequest(savedCharacter("Ash", new PlayerId(UUID.randomUUID())).id(), other, OWNER);
+
+        assertThat(joinRequests.findByListing(listing.id())).containsExactly(older, newer);
+
+        lifecycle.withdraw(listing.id(), owner.id(), NOW);
+
+        assertThat(lifecycle.findListing(listing.id())).isPresent();
+        assertThat(joinRequests.findByListing(listing.id())).containsExactly(older, newer);
     }
 
     private Character savedCharacter(String name, PlayerId owner) {

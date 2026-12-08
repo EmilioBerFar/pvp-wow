@@ -110,4 +110,6 @@ interface JoinRequestJpaRepository extends JpaRepository<JoinRequestEntity, UUID
     int updateStatus(@Param("id") UUID id, @Param("status") JoinRequestStatus status);
 
     List<JoinRequestEntity> findByIdIn(List<UUID> ids);
+
+    List<JoinRequestEntity> findByListingIdOrderByCreatedAtAscIdAsc(UUID listingId);
 }

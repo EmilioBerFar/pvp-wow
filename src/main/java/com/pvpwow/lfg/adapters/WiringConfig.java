@@ -5,6 +5,7 @@ import com.pvpwow.lfg.application.port.in.DeclareSpecializations;
 import com.pvpwow.lfg.application.port.in.GetCharacter;
 import com.pvpwow.lfg.application.port.in.GetCurrentPlayer;
 import com.pvpwow.lfg.application.port.in.ImportCharacters;
+import com.pvpwow.lfg.application.port.in.ListIncomingJoinRequests;
 import com.pvpwow.lfg.application.port.in.ListMyCharacters;
 import com.pvpwow.lfg.application.port.in.PublishListing;
 import com.pvpwow.lfg.application.port.in.RejectJoinRequest;
@@ -18,6 +19,7 @@ import com.pvpwow.lfg.application.port.out.BattleNetCharacters;
 import com.pvpwow.lfg.application.port.out.BoardListings;
 import com.pvpwow.lfg.application.port.out.Characters;
 import com.pvpwow.lfg.application.port.out.CurrentPlayerProvider;
+import com.pvpwow.lfg.application.port.out.ListingJoinRequests;
 import com.pvpwow.lfg.application.port.out.ListingLifecycle;
 import com.pvpwow.lfg.application.port.out.ListingRetention;
 import com.pvpwow.lfg.application.port.out.Listings;
@@ -29,6 +31,7 @@ import com.pvpwow.lfg.application.service.DeclareSpecializationsService;
 import com.pvpwow.lfg.application.service.GetCharacterService;
 import com.pvpwow.lfg.application.service.GetCurrentPlayerService;
 import com.pvpwow.lfg.application.service.ImportCharactersService;
+import com.pvpwow.lfg.application.service.ListIncomingJoinRequestsService;
 import com.pvpwow.lfg.application.service.ListMyCharactersService;
 import com.pvpwow.lfg.application.service.PublishListingService;
 import com.pvpwow.lfg.application.service.RejectJoinRequestService;
@@ -126,6 +129,15 @@ public class WiringConfig {
     AcceptJoinRequest acceptJoinRequest(Characters characters, ListingLifecycle lifecycle,
                                         CurrentPlayerProvider currentPlayer, Clock clock) {
         return new AcceptJoinRequestService(characters, lifecycle, currentPlayer, clock);
+    }
+
+    @Bean
+    ListIncomingJoinRequests listIncomingJoinRequests(Characters characters,
+                                                      ListingLifecycle lifecycle,
+                                                      ListingJoinRequests joinRequests,
+                                                      CurrentPlayerProvider currentPlayer) {
+        return new ListIncomingJoinRequestsService(characters, lifecycle, joinRequests,
+                currentPlayer);
     }
 
     @Bean

@@ -1,14 +1,17 @@
 package com.pvpwow.lfg.adapters.in.rest;
 
 import com.pvpwow.lfg.application.port.in.AcceptJoinRequest;
+import com.pvpwow.lfg.application.port.in.ListIncomingJoinRequests;
 import com.pvpwow.lfg.application.port.in.RejectJoinRequest;
 import com.pvpwow.lfg.application.port.in.RequestToJoin;
 import com.pvpwow.lfg.application.port.in.WithdrawJoinRequest;
 import com.pvpwow.lfg.application.port.in.WithdrawListing;
 import com.pvpwow.lfg.application.port.out.Characters;
 import com.pvpwow.lfg.application.port.out.CurrentPlayerProvider;
+import com.pvpwow.lfg.application.port.out.ListingJoinRequests;
 import com.pvpwow.lfg.application.port.out.ListingLifecycle;
 import com.pvpwow.lfg.application.service.AcceptJoinRequestService;
+import com.pvpwow.lfg.application.service.ListIncomingJoinRequestsService;
 import com.pvpwow.lfg.application.service.RejectJoinRequestService;
 import com.pvpwow.lfg.application.service.RequestToJoinService;
 import com.pvpwow.lfg.application.service.WithdrawJoinRequestService;
@@ -60,6 +63,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -70,7 +74,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest({RequestToJoinController.class, AcceptJoinRequestController.class,
         RejectJoinRequestController.class, WithdrawJoinRequestController.class,
-        WithdrawListingController.class})
+        WithdrawListingController.class, IncomingJoinRequestsController.class})
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GroupFlowControllerTest.FakeWiring.class)
 class GroupFlowControllerTest {
@@ -197,6 +201,38 @@ class GroupFlowControllerTest {
                 .andExpect(jsonPath("$.detail").value("Join request not found"));
     }
 
+    @Test
+    void theOwnerSeesTheRequestsOnTheirListing() throws Exception {
+        LfgListing listing = ((FakeLifecycle) lifecycle).storeListing(character(CHARACTER, CALLER));
+        JoinRequest request = ((FakeLifecycle) lifecycle).storeRequest(
+                OTHER_CHARACTER, listing.id());
+
+        mockMvc.perform(get("/api/listings/{id}/join-requests", listing.id().value()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(request.id().value().toString()))
+                .andExpect(jsonPath("$[0].requester.id")
+                        .value(OTHER_CHARACTER.value().toString()))
+                .andExpect(jsonPath("$[0].requester.name").value("Frostbolt"))
+                .andExpect(jsonPath("$[0].requester.ownerId").doesNotExist())
+                .andExpect(jsonPath("$[0].status").value("PENDING"))
+                .andExpect(jsonPath("$[0].createdAt").value(NOW.toString()))
+                .andExpect(jsonPath("$[0].expiresAt").value(NOW.plus(TTL).toString()));
+    }
+
+    @Test
+    void somebodyElsesListingAnswersLikeAMissingOne() throws Exception {
+        LfgListing foreign = ((FakeLifecycle) lifecycle).storeListing(
+                character(OTHER_CHARACTER, OTHER));
+
+        for (String id : List.of(foreign.id().value().toString(),
+                UUID.randomUUID().toString(), "not-a-uuid")) {
+            mockMvc.perform(get("/api/listings/{id}/join-requests", id))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.detail").value("Listing not found"));
+        }
+    }
+
     private static Character character(CharacterId id, PlayerId owner) {
         return Character.rehydrate(id, owner, new BlizzardCharacterId(161996209L), new CharacterName("Frostbolt"),
                 new Realm("sanguino"), Region.EU, WowClass.MAGE,
@@ -213,7 +249,7 @@ class GroupFlowControllerTest {
         }
 
         @Bean
-        ListingLifecycle lifecycle() {
+        FakeLifecycle lifecycle() {
             return new FakeLifecycle();
         }
 
@@ -225,6 +261,15 @@ class GroupFlowControllerTest {
         @Bean
         Clock clock() {
             return Clock.fixed(NOW, ZoneOffset.UTC);
+        }
+
+        @Bean
+        ListIncomingJoinRequests listIncomingJoinRequests(Characters characters,
+                                                          ListingLifecycle lifecycle,
+                                                          ListingJoinRequests joinRequests,
+                                                          CurrentPlayerProvider currentPlayer) {
+            return new ListIncomingJoinRequestsService(characters, lifecycle, joinRequests,
+                    currentPlayer);
         }
 
         @Bean
@@ -286,7 +331,7 @@ class GroupFlowControllerTest {
         }
     }
 
-    private static final class FakeLifecycle implements ListingLifecycle {
+    private static final class FakeLifecycle implements ListingLifecycle, ListingJoinRequests {
 
         private final Map<ListingId, LfgListing> listings = new HashMap<>();
         private final List<JoinRequest> requests = new ArrayList<>();
@@ -341,6 +386,13 @@ class GroupFlowControllerTest {
             return requests.stream()
                     .filter(request -> request.id().equals(joinRequestId))
                     .findFirst();
+        }
+
+        @Override
+        public List<JoinRequest> findByListing(ListingId listingId) {
+            return requests.stream()
+                    .filter(request -> request.listingId().equals(listingId))
+                    .toList();
         }
 
         @Override

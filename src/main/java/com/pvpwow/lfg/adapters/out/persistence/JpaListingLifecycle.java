@@ -1,5 +1,6 @@
 package com.pvpwow.lfg.adapters.out.persistence;
 
+import com.pvpwow.lfg.application.port.out.ListingJoinRequests;
 import com.pvpwow.lfg.application.port.out.ListingLifecycle;
 import com.pvpwow.lfg.domain.character.CharacterId;
 import com.pvpwow.lfg.domain.join.JoinRequest;
@@ -41,7 +42,7 @@ import java.util.UUID;
  * owns the transaction and the join-request bookkeeping around it.
  */
 @Component
-final class JpaListingLifecycle implements ListingLifecycle {
+final class JpaListingLifecycle implements ListingLifecycle, ListingJoinRequests {
 
     private final ListingJpaRepository listings;
     private final JoinRequestJpaRepository joinRequests;
@@ -141,6 +142,15 @@ final class JpaListingLifecycle implements ListingLifecycle {
     public Optional<JoinRequest> findJoinRequest(JoinRequestId joinRequestId) {
         return reads.read(() -> joinRequests.findById(joinRequestId.value())
                 .map(JoinRequestMapper::toDomain));
+    }
+
+    @Override
+    public List<JoinRequest> findByListing(ListingId listingId) {
+        return reads.read(() -> joinRequests
+                .findByListingIdOrderByCreatedAtAscIdAsc(listingId.value())
+                .stream()
+                .map(JoinRequestMapper::toDomain)
+                .toList());
     }
 
     @Override
