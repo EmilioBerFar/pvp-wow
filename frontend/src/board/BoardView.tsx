@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import RequestToJoin from '../joinRequests/RequestToJoin';
 import { fetchBoard, type BoardQuery } from './api';
 import type { BoardItem } from './types';
 
@@ -171,6 +172,7 @@ export default function BoardView() {
                 .map((w) => `${w.day} ${w.start}-${w.end}`)
                 .join(', ')}
             </div>
+            <RequestToJoin listingId={listing.listingId} />
           </li>
         ))}
       </ul>
