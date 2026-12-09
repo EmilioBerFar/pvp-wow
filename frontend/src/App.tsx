@@ -1,5 +1,6 @@
 import BoardView from './board/BoardView';
 import MyCharacters from './characters/MyCharacters';
+import AcceptScreen from './joinRequests/AcceptScreen';
 
 export default function App() {
   return (
@@ -7,6 +8,7 @@ export default function App() {
       <h1>pvp-wow — LFG board</h1>
       <BoardView />
       <MyCharacters />
+      <AcceptScreen />
     </main>
   );
 }

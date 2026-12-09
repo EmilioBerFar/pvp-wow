@@ -8,3 +8,32 @@ export async function requestToJoin(listingId: string, characterId: string): Pro
     body: JSON.stringify({ characterId }),
   });
 }
+
+export interface RequesterCharacter {
+  id: string;
+  name: string;
+  realm: string;
+}
+
+export interface IncomingRequest {
+  id: string;
+  requester: RequesterCharacter;
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED';
+  createdAt: string;
+  expiresAt: string;
+}
+
+/** The requests on one of the caller's own listings, oldest first. */
+export async function fetchIncomingRequests(listingId: string): Promise<IncomingRequest[]> {
+  const response = await apiFetch(`/api/listings/${encodeURIComponent(listingId)}/join-requests`);
+  return (await response.json()) as IncomingRequest[];
+}
+
+export async function answerRequest(
+  joinRequestId: string,
+  answer: 'accept' | 'reject',
+): Promise<void> {
+  await apiFetch(`/api/join-requests/${encodeURIComponent(joinRequestId)}/${answer}`, {
+    method: 'POST',
+  });
+}

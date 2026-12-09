@@ -17,3 +17,19 @@ export async function publishListing(request: PublishRequest): Promise<void> {
     body: JSON.stringify(request),
   });
 }
+
+export interface MyListing {
+  id: string;
+  bracket: string;
+  spec: string;
+  status: string;
+  createdAt: string;
+  expiresAt: string;
+  character: { name: string; realm: string };
+}
+
+/** The session's own listings in every status, newest first. */
+export async function fetchMyListings(): Promise<MyListing[]> {
+  const response = await apiFetch('/api/listings/mine');
+  return (await response.json()) as MyListing[];
+}
