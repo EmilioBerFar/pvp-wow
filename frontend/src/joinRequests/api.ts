@@ -37,3 +37,24 @@ export async function answerRequest(
     method: 'POST',
   });
 }
+
+export interface SentRequest {
+  id: string;
+  status: IncomingRequest['status'];
+  createdAt: string;
+  expiresAt: string;
+  requester: RequesterCharacter;
+  listing: {
+    id: string;
+    bracket: string;
+    spec: string;
+    status: string;
+    character: { name: string; realm: string };
+  };
+}
+
+/** The requests the caller sent, in the order the server answers. */
+export async function fetchSentRequests(): Promise<SentRequest[]> {
+  const response = await apiFetch('/api/join-requests/mine');
+  return (await response.json()) as SentRequest[];
+}
