@@ -3,6 +3,9 @@ package com.pvpwow.lfg.adapters.in.rest;
 import com.pvpwow.lfg.application.port.in.AcceptJoinRequest;
 import com.pvpwow.lfg.application.port.in.ListIncomingJoinRequests;
 import com.pvpwow.lfg.application.port.in.ListMyJoinRequests;
+import com.pvpwow.lfg.application.port.in.ListMyListings;
+import com.pvpwow.lfg.application.port.out.PlayerListings;
+import com.pvpwow.lfg.application.service.ListMyListingsService;
 import com.pvpwow.lfg.application.port.out.PlayerJoinRequests;
 import com.pvpwow.lfg.application.service.ListMyJoinRequestsService;
 import com.pvpwow.lfg.application.port.in.RejectJoinRequest;
@@ -78,7 +81,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest({RequestToJoinController.class, AcceptJoinRequestController.class,
         RejectJoinRequestController.class, WithdrawJoinRequestController.class,
         WithdrawListingController.class, IncomingJoinRequestsController.class,
-        MyJoinRequestsController.class})
+        MyJoinRequestsController.class, MyListingsController.class})
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GroupFlowControllerTest.FakeWiring.class)
 class GroupFlowControllerTest {
@@ -249,6 +252,28 @@ class GroupFlowControllerTest {
     }
 
     @Test
+    void myListingsAreOnlyTheSessionsNewestFirstInEveryStatus() throws Exception {
+        ((FakeLifecycle) lifecycle).storeListing(character(OTHER_CHARACTER, OTHER));
+        LfgListing older = ((FakeLifecycle) lifecycle).storeListing(
+                character(CHARACTER, CALLER));
+        LfgListing newer = ((FakeLifecycle) lifecycle).storeListing(
+                character(CHARACTER, CALLER), NOW.plusSeconds(60));
+        newer.cancel();
+
+        mockMvc.perform(get("/api/listings/mine"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(newer.id().value().toString()))
+                .andExpect(jsonPath("$[0].status").value("CANCELLED"))
+                .andExpect(jsonPath("$[1].id").value(older.id().value().toString()))
+                .andExpect(jsonPath("$[1].status").value("ACTIVE"))
+                .andExpect(jsonPath("$[1].bracket").value("3v3"))
+                .andExpect(jsonPath("$[1].createdAt").value(NOW.toString()))
+                .andExpect(jsonPath("$[1].character.id").value(CHARACTER.value().toString()))
+                .andExpect(jsonPath("$[1].character.ownerId").doesNotExist());
+    }
+
+    @Test
     void somebodyElsesListingAnswersLikeAMissingOne() throws Exception {
         LfgListing foreign = ((FakeLifecycle) lifecycle).storeListing(
                 character(OTHER_CHARACTER, OTHER));
@@ -307,6 +332,12 @@ class GroupFlowControllerTest {
                                               CurrentPlayerProvider currentPlayer) {
             return new ListMyJoinRequestsService(characters, lifecycle, joinRequests,
                     currentPlayer);
+        }
+
+        @Bean
+        ListMyListings listMyListings(Characters characters, PlayerListings listings,
+                                      CurrentPlayerProvider currentPlayer) {
+            return new ListMyListingsService(characters, listings, currentPlayer);
         }
 
         @Bean
@@ -369,16 +400,30 @@ class GroupFlowControllerTest {
     }
 
     private static final class FakeLifecycle implements ListingLifecycle, ListingJoinRequests,
-            PlayerJoinRequests {
+            PlayerJoinRequests, PlayerListings {
 
         private final Map<ListingId, LfgListing> listings = new HashMap<>();
         private final List<JoinRequest> requests = new ArrayList<>();
 
         LfgListing storeListing(Character character) {
+            return storeListing(character, NOW);
+        }
+
+        @Override
+        public List<LfgListing> findByOwner(PlayerId owner) {
+            // The fake knows the owner through the character the listing is for.
+            return listings.values().stream()
+                    .filter(listing -> (listing.characterId().equals(CHARACTER)
+                            ? CALLER : OTHER).equals(owner))
+                    .sorted(java.util.Comparator.comparing(LfgListing::createdAt).reversed())
+                    .toList();
+        }
+
+        LfgListing storeListing(Character character, Instant at) {
             LfgListing listing = LfgListing.publish(character.id(),
                     com.pvpwow.lfg.domain.character.Bracket.THREE_VS_THREE,
                     Specialization.MAGE_FROST, Set.of(
-                            com.pvpwow.lfg.domain.listing.Language.ES), SCHEDULE, NOW, TTL);
+                            com.pvpwow.lfg.domain.listing.Language.ES), SCHEDULE, at, TTL);
             listings.put(listing.id(), listing);
             return listing;
         }

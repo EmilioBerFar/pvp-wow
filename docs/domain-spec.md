@@ -1420,7 +1420,10 @@ adds the reads the client needs that the API does not have yet.
   - `GET /api/join-requests/mine` — the authenticated player's own requests
     across listings, each with the listing it asked for and its status
     (`PENDING`, `ACCEPTED`, `REJECTED`, `CANCELLED`, `EXPIRED`).
-  Both are session-scoped reads: no id in the path can address another
+  - `GET /api/listings/mine` — the authenticated player's own listings in
+    every status, newest first (then by id, in SQL), unpaginated, each with
+    its character. It lets the owner choose which listing's requests to read.
+  All three are session-scoped reads: no id in the path can address another
   player's data. The accept screen lists the incoming requests of the
   player's own listing and answers each one through the endpoints that
   already exist: `POST /api/join-requests/{id}/accept` and `.../reject`.

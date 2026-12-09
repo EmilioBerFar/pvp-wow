@@ -2,6 +2,7 @@ package com.pvpwow.lfg.adapters.out.persistence;
 
 import com.pvpwow.lfg.application.port.out.ListingJoinRequests;
 import com.pvpwow.lfg.application.port.out.PlayerJoinRequests;
+import com.pvpwow.lfg.application.port.out.PlayerListings;
 import com.pvpwow.lfg.application.port.out.ListingLifecycle;
 import com.pvpwow.lfg.domain.character.CharacterId;
 import com.pvpwow.lfg.domain.join.JoinRequest;
@@ -43,7 +44,7 @@ import java.util.UUID;
  * owns the transaction and the join-request bookkeeping around it.
  */
 @Component
-final class JpaListingLifecycle implements ListingLifecycle, ListingJoinRequests, PlayerJoinRequests {
+final class JpaListingLifecycle implements ListingLifecycle, ListingJoinRequests, PlayerJoinRequests, PlayerListings {
 
     private final ListingJpaRepository listings;
     private final JoinRequestJpaRepository joinRequests;
@@ -151,6 +152,14 @@ final class JpaListingLifecycle implements ListingLifecycle, ListingJoinRequests
                 .findByOwnerIdOrderByCreatedAtDescIdAsc(sender.value())
                 .stream()
                 .map(JoinRequestMapper::toDomain)
+                .toList());
+    }
+
+    @Override
+    public List<LfgListing> findByOwner(PlayerId owner) {
+        return reads.read(() -> listings.findByOwner(owner.value())
+                .stream()
+                .map(ListingEntityMapper::toDomain)
                 .toList());
     }
 

@@ -105,6 +105,9 @@ class JpaListingLifecycleIT {
     private PlayerJoinRequests playerRequests;
 
     @Autowired
+    private com.pvpwow.lfg.application.port.out.PlayerListings playerListings;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     @AfterEach
@@ -316,6 +319,9 @@ class JpaListingLifecycleIT {
         JoinRequest newer = JoinRequest.request(requester, listing.id(),
                 NOW.plusSeconds(60), listing.expiresAt());
         lifecycle.save(older);
+        // Only one PENDING request per player and listing: close the first.
+        older.cancel();
+        lifecycle.save(older);
         lifecycle.save(newer);
         lifecycle.save(JoinRequest.request(
                 savedCharacter("Cinder", new PlayerId(UUID.randomUUID())).id(), listing.id(),
@@ -323,6 +329,23 @@ class JpaListingLifecycleIT {
 
         assertThat(playerRequests.findBySender(REQUESTER_OWNER)).containsExactly(newer, older);
         assertThat(playerRequests.findBySender(new PlayerId(UUID.randomUUID()))).isEmpty();
+    }
+
+    @Test
+    void aPlayersListingsComeNewestFirstInEveryStatusAndOnlyTheirOwn() {
+        Character owner = savedCharacter("Frostbolt", OWNER);
+        LfgListing older = publish(owner, Bracket.TWO_VS_TWO);
+        LfgListing newer = LfgListing.publish(owner.id(), Bracket.THREE_VS_THREE,
+                Specialization.MAGE_FROST, Set.of(Language.ES), SCHEDULE,
+                NOW.plusSeconds(60), TTL);
+        listings.publish(newer);
+        publish(savedCharacter("Ember", REQUESTER_OWNER), Bracket.THREE_VS_THREE);
+
+        lifecycle.withdraw(newer.id(), owner.id(), NOW);
+
+        assertThat(playerListings.findByOwner(OWNER))
+                .extracting(LfgListing::id).containsExactly(newer.id(), older.id());
+        assertThat(playerListings.findByOwner(new PlayerId(UUID.randomUUID()))).isEmpty();
     }
 
     @Test

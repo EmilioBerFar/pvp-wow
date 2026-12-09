@@ -22,6 +22,15 @@ interface ListingJpaRepository extends JpaRepository<ListingEntity, UUID> {
      */
     List<ListingEntity> findByCharacterIdAndStatus(UUID characterId, ListingStatus status);
 
+    /** Every listing of the player's characters, any status: newest first, then by id. */
+    @Query("""
+            select l
+              from ListingEntity l
+             where l.character.ownerId = :ownerId
+             order by l.createdAt desc, l.id asc
+            """)
+    List<ListingEntity> findByOwner(@Param("ownerId") UUID ownerId);
+
     /**
      * The ACTIVE listings of a character in one bracket that are already due.
      * The sweep that frees the slot for a new publication uses it: those

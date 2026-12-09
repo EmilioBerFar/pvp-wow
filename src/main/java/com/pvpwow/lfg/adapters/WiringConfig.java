@@ -20,6 +20,9 @@ import com.pvpwow.lfg.application.port.out.BoardListings;
 import com.pvpwow.lfg.application.port.out.Characters;
 import com.pvpwow.lfg.application.port.out.CurrentPlayerProvider;
 import com.pvpwow.lfg.application.port.in.ListMyJoinRequests;
+import com.pvpwow.lfg.application.port.in.ListMyListings;
+import com.pvpwow.lfg.application.port.out.PlayerListings;
+import com.pvpwow.lfg.application.service.ListMyListingsService;
 import com.pvpwow.lfg.application.port.out.ListingJoinRequests;
 import com.pvpwow.lfg.application.port.out.PlayerJoinRequests;
 import com.pvpwow.lfg.application.service.ListMyJoinRequestsService;
@@ -140,6 +143,12 @@ public class WiringConfig {
                                           PlayerJoinRequests joinRequests,
                                           CurrentPlayerProvider currentPlayer) {
         return new ListMyJoinRequestsService(characters, lifecycle, joinRequests, currentPlayer);
+    }
+
+    @Bean
+    ListMyListings listMyListings(Characters characters, PlayerListings listings,
+                                  CurrentPlayerProvider currentPlayer) {
+        return new ListMyListingsService(characters, listings, currentPlayer);
     }
 
     @Bean
