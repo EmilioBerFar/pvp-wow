@@ -112,4 +112,6 @@ interface JoinRequestJpaRepository extends JpaRepository<JoinRequestEntity, UUID
     List<JoinRequestEntity> findByIdIn(List<UUID> ids);
 
     List<JoinRequestEntity> findByListingIdOrderByCreatedAtAscIdAsc(UUID listingId);
+
+    List<JoinRequestEntity> findByOwnerIdOrderByCreatedAtDescIdAsc(UUID ownerId);
 }

@@ -2,6 +2,7 @@ package com.pvpwow.lfg.adapters.out.persistence;
 
 import com.pvpwow.lfg.application.port.out.Characters;
 import com.pvpwow.lfg.application.port.out.ListingJoinRequests;
+import com.pvpwow.lfg.application.port.out.PlayerJoinRequests;
 import com.pvpwow.lfg.application.port.out.ListingLifecycle;
 import com.pvpwow.lfg.application.port.out.Listings;
 import com.pvpwow.lfg.application.port.out.Players;
@@ -99,6 +100,9 @@ class JpaListingLifecycleIT {
 
     @Autowired
     private ListingJoinRequests joinRequests;
+
+    @Autowired
+    private PlayerJoinRequests playerRequests;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -300,6 +304,25 @@ class JpaListingLifecycleIT {
         assertThatThrownBy(() -> pendingRequest(otherCharacter.id(), listing, OWNER))
                 .as("a player cannot ask twice for the same listing, not even with another character")
                 .isInstanceOf(RuntimeException.class);
+    }
+
+    @Test
+    void aSendersRequestsComeNewestFirstAndOnlyTheirs() {
+        Character owner = savedCharacter("Frostbolt", OWNER);
+        LfgListing listing = publish(owner, Bracket.THREE_VS_THREE);
+        CharacterId requester = savedCharacter("Ember", REQUESTER_OWNER).id();
+        JoinRequest older = JoinRequest.request(requester, listing.id(), NOW,
+                listing.expiresAt());
+        JoinRequest newer = JoinRequest.request(requester, listing.id(),
+                NOW.plusSeconds(60), listing.expiresAt());
+        lifecycle.save(older);
+        lifecycle.save(newer);
+        lifecycle.save(JoinRequest.request(
+                savedCharacter("Cinder", new PlayerId(UUID.randomUUID())).id(), listing.id(),
+                NOW, listing.expiresAt()));
+
+        assertThat(playerRequests.findBySender(REQUESTER_OWNER)).containsExactly(newer, older);
+        assertThat(playerRequests.findBySender(new PlayerId(UUID.randomUUID()))).isEmpty();
     }
 
     @Test

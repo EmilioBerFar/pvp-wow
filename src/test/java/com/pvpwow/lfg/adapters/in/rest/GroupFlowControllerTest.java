@@ -2,6 +2,9 @@ package com.pvpwow.lfg.adapters.in.rest;
 
 import com.pvpwow.lfg.application.port.in.AcceptJoinRequest;
 import com.pvpwow.lfg.application.port.in.ListIncomingJoinRequests;
+import com.pvpwow.lfg.application.port.in.ListMyJoinRequests;
+import com.pvpwow.lfg.application.port.out.PlayerJoinRequests;
+import com.pvpwow.lfg.application.service.ListMyJoinRequestsService;
 import com.pvpwow.lfg.application.port.in.RejectJoinRequest;
 import com.pvpwow.lfg.application.port.in.RequestToJoin;
 import com.pvpwow.lfg.application.port.in.WithdrawJoinRequest;
@@ -74,7 +77,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest({RequestToJoinController.class, AcceptJoinRequestController.class,
         RejectJoinRequestController.class, WithdrawJoinRequestController.class,
-        WithdrawListingController.class, IncomingJoinRequestsController.class})
+        WithdrawListingController.class, IncomingJoinRequestsController.class,
+        MyJoinRequestsController.class})
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GroupFlowControllerTest.FakeWiring.class)
 class GroupFlowControllerTest {
@@ -221,6 +225,30 @@ class GroupFlowControllerTest {
     }
 
     @Test
+    void myRequestsAreOnlyTheSessionsNewestFirstWithTheirListing() throws Exception {
+        LfgListing foreign = ((FakeLifecycle) lifecycle).storeListing(
+                character(OTHER_CHARACTER, OTHER));
+        LfgListing mine = ((FakeLifecycle) lifecycle).storeListing(character(CHARACTER, CALLER));
+        JoinRequest older = ((FakeLifecycle) lifecycle).storeRequest(CHARACTER, foreign.id());
+        JoinRequest newer = ((FakeLifecycle) lifecycle).storeRequest(
+                CHARACTER, foreign.id(), NOW.plusSeconds(60));
+        ((FakeLifecycle) lifecycle).storeRequest(OTHER_CHARACTER, mine.id());
+
+        mockMvc.perform(get("/api/join-requests/mine"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(newer.id().value().toString()))
+                .andExpect(jsonPath("$[1].id").value(older.id().value().toString()))
+                .andExpect(jsonPath("$[0].status").value("PENDING"))
+                .andExpect(jsonPath("$[0].requester.id").value(CHARACTER.value().toString()))
+                .andExpect(jsonPath("$[0].listing.id").value(foreign.id().value().toString()))
+                .andExpect(jsonPath("$[0].listing.status").value("ACTIVE"))
+                .andExpect(jsonPath("$[0].listing.character.id")
+                        .value(OTHER_CHARACTER.value().toString()))
+                .andExpect(jsonPath("$[0].listing.character.ownerId").doesNotExist());
+    }
+
+    @Test
     void somebodyElsesListingAnswersLikeAMissingOne() throws Exception {
         LfgListing foreign = ((FakeLifecycle) lifecycle).storeListing(
                 character(OTHER_CHARACTER, OTHER));
@@ -269,6 +297,15 @@ class GroupFlowControllerTest {
                                                           ListingJoinRequests joinRequests,
                                                           CurrentPlayerProvider currentPlayer) {
             return new ListIncomingJoinRequestsService(characters, lifecycle, joinRequests,
+                    currentPlayer);
+        }
+
+        @Bean
+        ListMyJoinRequests listMyJoinRequests(Characters characters,
+                                              ListingLifecycle lifecycle,
+                                              PlayerJoinRequests joinRequests,
+                                              CurrentPlayerProvider currentPlayer) {
+            return new ListMyJoinRequestsService(characters, lifecycle, joinRequests,
                     currentPlayer);
         }
 
@@ -331,7 +368,8 @@ class GroupFlowControllerTest {
         }
     }
 
-    private static final class FakeLifecycle implements ListingLifecycle, ListingJoinRequests {
+    private static final class FakeLifecycle implements ListingLifecycle, ListingJoinRequests,
+            PlayerJoinRequests {
 
         private final Map<ListingId, LfgListing> listings = new HashMap<>();
         private final List<JoinRequest> requests = new ArrayList<>();
@@ -346,10 +384,24 @@ class GroupFlowControllerTest {
         }
 
         JoinRequest storeRequest(CharacterId requesterId, ListingId listingId) {
-            JoinRequest request = JoinRequest.request(requesterId, listingId, NOW,
-                    NOW.plus(TTL));
+            return storeRequest(requesterId, listingId, NOW);
+        }
+
+        JoinRequest storeRequest(CharacterId requesterId, ListingId listingId, Instant at) {
+            JoinRequest request = JoinRequest.request(requesterId, listingId, at,
+                    at.plus(TTL));
             requests.add(request);
             return request;
+        }
+
+        @Override
+        public List<JoinRequest> findBySender(PlayerId sender) {
+            // The fake knows the sender through the character that asked.
+            return requests.stream()
+                    .filter(request -> (request.requesterId().equals(CHARACTER)
+                            ? CALLER : OTHER).equals(sender))
+                    .sorted(java.util.Comparator.comparing(JoinRequest::createdAt).reversed())
+                    .toList();
         }
 
         void reset() {

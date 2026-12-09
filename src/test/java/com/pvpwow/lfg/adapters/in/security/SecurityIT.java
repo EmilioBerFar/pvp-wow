@@ -86,6 +86,9 @@ class SecurityIT {
         mockMvc.perform(get("/api/listings/{id}/join-requests", UUID.randomUUID()))
                 .andExpect(status().isUnauthorized());
 
+        mockMvc.perform(get("/api/join-requests/mine"))
+                .andExpect(status().isUnauthorized());
+
         mockMvc.perform(post("/api/characters")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
