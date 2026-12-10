@@ -1513,15 +1513,17 @@ WU12 (REST exposure, keyset pagination, bean wiring and the configured TTL),
 WU13 (read your own character, with total anti-enumeration), WU14 (declared
 presence + a blank generic 500), WU15 (the group handshake and the facts of a
 finished listing), WU16 (the daily retention sweep), WU17 (real players and the
-owner foreign key), WU18 (Battle.net login and the session that carries it)
-and WU19 (importing characters from Blizzard) are done.
+owner foreign key), WU18 (Battle.net login and the session that carries it),
+WU19 (importing characters from Blizzard) and WU20 (the React client: board,
+publish, request, accept) are done. WU20 also closed the two debts it owned:
+CSRF protection for the cross-site cookie and the login redirect, which now
+lands on the SPA.
 
-Next: WU20 (the React client: board, publish, request, accept) and WU21 (a
-public deployment for the CV). WU20 owns two debts this unit left explicit:
-CSRF protection once the cookie becomes cross-site, and the login redirect that
-currently points at `/`.
+Next: WU21 (a public deployment for the CV). It owns what the suite cannot
+prove: a real browser loading the Spring-served build, and the OAuth round trip
+on a real host with real cookies.
 
-The third one - the specs of a character, which the player could not change
+A third debt - the specs of a character, which the player could not change
 because the import starts from the active specialization and the manual
 registration is gone - was closed in WU19's follow-up with
 `PUT /api/characters/{id}/specializations` and the fourth door of the
