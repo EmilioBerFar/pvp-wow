@@ -71,7 +71,7 @@ spring:
             user-name-attribute: sub
 
 server:
-  # Behind a TLS-terminating proxy (Fly) set FORWARD_HEADERS_STRATEGY=framework
+  # Behind a TLS-terminating proxy (Render) set FORWARD_HEADERS_STRATEGY=framework
   # so the OAuth {baseUrl} is https. NONE by default: trusting X-Forwarded-*
   # from a client that is not behind a proxy would let it forge the host.
   forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}

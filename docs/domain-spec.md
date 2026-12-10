@@ -1523,6 +1523,10 @@ Next: WU21 (a public deployment for the CV). It owns what the suite cannot
 prove: a real browser loading the Spring-served build, and the OAuth round trip
 on a real host with real cookies.
 
+Hosting: Render (free web service, `render.yaml`) with a Neon database. Known
+limit, accepted for the demo: the free instance sleeps after 15 idle minutes,
+so the 04:00 UTC retention sweep does not run while it is asleep.
+
 A third debt - the specs of a character, which the player could not change
 because the import starts from the active specialization and the manual
 registration is gone - was closed in WU19's follow-up with

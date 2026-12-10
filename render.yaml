@@ -1,0 +1,30 @@
+# Render Blueprint. The database is Neon (free, does not expire), not Render's.
+# Values marked `sync: false` are typed into the Render dashboard, never here.
+services:
+  - type: web
+    name: pvp-wow
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /
+    envVars:
+      # Render routes to PORT; the application listens on 8080.
+      - key: PORT
+        value: "8080"
+      # Render's proxy terminates TLS: trust its X-Forwarded-* so the OAuth
+      # redirect_uri ({baseUrl}) is built with https and the public host.
+      - key: FORWARD_HEADERS_STRATEGY
+        value: framework
+      # The free instance has 512 MB: the JVM default (25%) is too small a heap.
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=50
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: BATTLE_NET_CLIENT_ID
+        sync: false
+      - key: BATTLE_NET_CLIENT_SECRET
+        sync: false
