@@ -13,7 +13,8 @@ import org.springframework.security.web.SecurityFilterChain;
 /**
  * The filter chain: who may call what.
  *
- * <p>Only ONE endpoint is public, and it is public on purpose: the board. It
+ * <p>Only ONE endpoint is public, and it is public on purpose: the board
+ * (plus the static client build, which carries no data). It
  * is the product, it shows nothing private, and requiring a login to look at
  * it would mean requiring a Battle.net account to see whether the board is
  * worth signing into.
@@ -37,6 +38,9 @@ final class SecurityConfig {
                             ObjectMapper json) throws Exception {
         http
                 .authorizeHttpRequests(requests -> requests
+                        // The client build (index.html and its hashed assets) is public: it
+                        // holds no data, and the login has to be reachable from it.
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.*").permitAll()
                         // The board, and only the board.
                         .requestMatchers(HttpMethod.GET, "/api/board").permitAll()
                         // The login handshake itself, plus the container's
