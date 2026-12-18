@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ApiError } from '../api/http';
 import PublishForm from '../listings/PublishForm';
+import ImportCharacters from './ImportCharacters';
 import { fetchMyCharacters, type MyCharacter } from './api';
 
 type State =
@@ -11,6 +12,7 @@ type State =
 
 export default function MyCharacters() {
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let discarded = false;
@@ -30,7 +32,7 @@ export default function MyCharacters() {
     return () => {
       discarded = true;
     };
-  }, []);
+  }, [reload]);
 
   return (
     <section aria-labelledby="my-characters">
@@ -41,6 +43,7 @@ export default function MyCharacters() {
       )}
       {state.kind === 'failed' && <p role="alert">{state.message}</p>}
       {state.kind === 'loaded' && state.characters.length === 0 && <p>No characters yet.</p>}
+      {state.kind === 'loaded' && <ImportCharacters onImported={() => setReload((n) => n + 1)} />}
       {state.kind === 'loaded' && state.characters.length > 0 && (
         <ul>
           {state.characters.map((character) => (

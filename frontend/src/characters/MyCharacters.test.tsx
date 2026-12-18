@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import MyCharacters from './MyCharacters';
 import type { MyCharacter } from './api';
@@ -77,5 +77,24 @@ describe('MyCharacters', () => {
     render(<MyCharacters />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
+  });
+
+  it('reloads the list after an import', async () => {
+    const res = (body: unknown) => ({ ok: true, status: 200, json: () => Promise.resolve(body) });
+    fetchMock
+      .mockResolvedValueOnce(res([]))
+      .mockResolvedValueOnce(
+        res([{ blizzardId: 1, name: 'Frostbolt', realmSlug: 'sanguino', className: 'Mage', level: 80 }]),
+      )
+      .mockResolvedValueOnce(res({ imported: 1, refreshed: 0, skipped: 0, rejected: 0, outcomes: [] }))
+      .mockResolvedValueOnce(res([frostbolt]));
+
+    render(<MyCharacters />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Find my Battle.net characters' }));
+    fireEvent.click(await screen.findByLabelText(/Frostbolt-sanguino/));
+    fireEvent.click(screen.getByRole('button', { name: 'Import selected' }));
+
+    expect(await screen.findByText('2v2 1900', { exact: false })).toBeInTheDocument();
+    expect(fetchMock.mock.calls[3][0]).toBe('/api/characters');
   });
 });
