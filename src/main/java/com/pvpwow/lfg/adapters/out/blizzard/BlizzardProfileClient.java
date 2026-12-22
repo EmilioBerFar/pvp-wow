@@ -1,5 +1,6 @@
 package com.pvpwow.lfg.adapters.out.blizzard;
 
+import com.pvpwow.lfg.application.error.UpstreamUnavailableException;
 import com.pvpwow.lfg.application.port.out.BattleNetCharacters;
 import com.pvpwow.lfg.application.port.out.BattleNetCharacters.AccountCharacter;
 import com.pvpwow.lfg.application.port.out.BattleNetCharacters.CharacterFacts;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -84,7 +86,7 @@ final class BlizzardProfileClient implements BattleNetCharacters {
 
     @Override
     public List<AccountCharacter> charactersIn(Region region) {
-        AccountProfile profile = get("/profile/user/wow", region, AccountProfile.class);
+        AccountProfile profile = get("/profile/user/wow", region, AccountProfile.class, true);
         List<AccountCharacter> characters = new ArrayList<>();
         if (profile == null || profile.wowAccounts() == null) {
             return characters;
@@ -179,16 +181,41 @@ final class BlizzardProfileClient implements BattleNetCharacters {
      * says the thing is not there.
      */
     private <T> T get(String path, Region region, Class<T> type) {
+        return get(path, region, type, false);
+    }
+
+    /**
+     * One call. A 404 is an answer ("not there") and returns null. Any other
+     * failure is logged at WARN, with the status, so an operator can see it;
+     * when {@code failLoudly} is set it is also thrown, because for the
+     * account listing "nothing" would be a lie.
+     */
+    private <T> T get(String path, Region region, Class<T> type, boolean failLoudly) {
         try {
             return blizzard.get()
                     .uri(uriFor(path, region))
                     .header("Authorization", "Bearer " + accessToken.accessTokenOfCurrentPlayer())
                     .retrieve()
                     .body(type);
-        } catch (RestClientException notThere) {
-            // 404 is the upstream's way of saying "this character or bracket
-            // does not exist". It is an answer, not a failure.
-            log.debug("Blizzard answered 404 for {}: {}", path, notThere.getMessage());
+        } catch (RestClientResponseException answered) {
+            int status = answered.getStatusCode().value();
+            if (status == 404) {
+                log.debug("Blizzard answered 404 for {}", path);
+                return null;
+            }
+            log.warn("Blizzard answered {} for {}", status, path);
+            if (failLoudly) {
+                throw new UpstreamUnavailableException(status == 401 || status == 403
+                        ? "Battle.net refused the request. Sign out and sign in again."
+                        : "Battle.net is not answering right now. Try again later.");
+            }
+            return null;
+        } catch (RestClientException unreachable) {
+            log.warn("Blizzard unreachable for {}: {}", path, unreachable.getMessage());
+            if (failLoudly) {
+                throw new UpstreamUnavailableException(
+                        "Battle.net is not answering right now. Try again later.");
+            }
             return null;
         }
     }

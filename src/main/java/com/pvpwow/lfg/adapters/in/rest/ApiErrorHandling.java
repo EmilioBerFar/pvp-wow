@@ -2,6 +2,7 @@ package com.pvpwow.lfg.adapters.in.rest;
 
 import com.pvpwow.lfg.application.error.ResourceNotFoundException;
 import com.pvpwow.lfg.application.error.UnauthorizedException;
+import com.pvpwow.lfg.application.error.UpstreamUnavailableException;
 import com.pvpwow.lfg.domain.shared.DomainRuleViolationException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -69,6 +70,14 @@ final class ApiErrorHandling {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.UNAUTHORIZED, unauthorized.getMessage());
         problem.setTitle("Unauthorized");
+        return problem;
+    }
+
+    @ExceptionHandler(UpstreamUnavailableException.class)
+    ProblemDetail upstreamUnavailable(UpstreamUnavailableException failure) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_GATEWAY, failure.getMessage());
+        problem.setTitle("Battle.net unavailable");
         return problem;
     }
 

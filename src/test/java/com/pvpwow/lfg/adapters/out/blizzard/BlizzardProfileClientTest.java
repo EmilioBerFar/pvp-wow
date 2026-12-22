@@ -31,7 +31,10 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.http.HttpMethod.GET;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 
 /**
  * The Blizzard client, as a witness: it reports what the upstream said and
@@ -134,6 +137,37 @@ class BlizzardProfileClientTest {
                 .andRespond(withSuccess("{\"wow_accounts\": []}", MediaType.APPLICATION_JSON));
 
         assertThat(client.charactersIn(Region.EU)).isEmpty();
+    }
+
+    @Test
+    void aRefusedAccountListingIsAFailureAndNotAnEmptyAccount() {
+        blizzard.expect(requestTo("https://" + HOST + "/profile/user/wow"
+                        + "?namespace=profile-eu&locale=en_US"))
+                .andRespond(withStatus(UNAUTHORIZED));
+
+        assertThatThrownBy(() -> client.charactersIn(Region.EU))
+                .isInstanceOf(com.pvpwow.lfg.application.error.UpstreamUnavailableException.class)
+                .hasMessageContaining("sign in again");
+    }
+
+    @Test
+    void anUpstreamOutageOnTheAccountListingIsAFailure() {
+        blizzard.expect(requestTo("https://" + HOST + "/profile/user/wow"
+                        + "?namespace=profile-eu&locale=en_US"))
+                .andRespond(withStatus(INTERNAL_SERVER_ERROR));
+
+        assertThatThrownBy(() -> client.charactersIn(Region.EU))
+                .isInstanceOf(com.pvpwow.lfg.application.error.UpstreamUnavailableException.class);
+    }
+
+    @Test
+    void aRefusedCharacterProfileIsStillAnEmptyAnswer() {
+        blizzard.expect(requestTo("https://" + HOST
+                        + "/profile/wow/character/tarren-mill/strongem"
+                        + "?namespace=profile-eu&locale=en_US"))
+                .andRespond(withStatus(UNAUTHORIZED));
+
+        assertThat(client.factsOf(reference())).isEmpty();
     }
 
     @Test
