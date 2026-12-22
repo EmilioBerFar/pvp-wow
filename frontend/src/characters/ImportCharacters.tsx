@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { classKey } from './classKey';
 import {
   fetchImportable,
   importCharacters,
@@ -69,16 +70,23 @@ export default function ImportCharacters({ onImported }: { onImported: () => voi
       {candidates?.length === 0 && <p>No characters found in this region.</p>}
       {candidates && candidates.length > 0 && (
         <>
-          <ul>
+          <ul className="cards">
             {candidates.map((c) => (
-              <li key={c.blizzardId}>
+              <li key={c.blizzardId} data-class={classKey(c.className)}>
                 <label>
                   <input
                     type="checkbox"
                     checked={chosen.has(c.blizzardId)}
                     onChange={() => toggle(c.blizzardId)}
                   />
-                  {c.name}-{c.realmSlug} · {c.className} · level {c.level}
+                  <span>
+                    <strong>
+                      {c.name}-{c.realmSlug}
+                    </strong>
+                    <small>
+                      {c.className} · level {c.level}
+                    </small>
+                  </span>
                 </label>
               </li>
             ))}
