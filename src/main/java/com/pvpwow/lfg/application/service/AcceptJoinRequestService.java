@@ -6,7 +6,8 @@ import com.pvpwow.lfg.application.port.out.Characters;
 import com.pvpwow.lfg.application.port.out.CurrentPlayerProvider;
 import com.pvpwow.lfg.application.port.out.ListingLifecycle;
 import com.pvpwow.lfg.domain.character.Character;
-import com.pvpwow.lfg.domain.character.CharacterId;
+import com.pvpwow.lfg.domain.group.Group;
+import com.pvpwow.lfg.domain.group.GroupMember;
 import com.pvpwow.lfg.domain.join.JoinRequest;
 import com.pvpwow.lfg.domain.join.JoinRequestId;
 import com.pvpwow.lfg.domain.listing.LfgListing;
@@ -51,7 +52,9 @@ public final class AcceptJoinRequestService implements AcceptJoinRequest {
         JoinRequest request = lifecycle.findJoinRequest(joinRequestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Join request not found"));
 
-        Character owner = characters.findById(ownerOf(request)).orElse(null);
+        LfgListing listing = lifecycle.findListing(request.listingId())
+                .orElseThrow(() -> new ResourceNotFoundException("Listing not found"));
+        Character owner = characters.findById(listing.characterId()).orElse(null);
         if (owner == null || !owner.ownerId().equals(caller)) {
             // The requester could be anybody; the answer must not reveal
             // whether it exists to somebody who is not the owner.
@@ -72,21 +75,14 @@ public final class AcceptJoinRequestService implements AcceptJoinRequest {
         }
 
         Instant now = clock.instant();
-        lifecycle.completeGroup(request, owner.id(), requester.id(),
-                owner.ownerId(), requester.ownerId(), now);
-        // The aggregate's transition is persisted by the adapter, in the same
-        // transaction as the closing of the listings and their facts.
-    }
-
-    /**
-     * The owner of the listing the request points at. The request names the
-     * listing, and the listing names its character: two hops through the
-     * storage, because the request deliberately does not denormalize the
-     * owner's character id.
-     */
-    private CharacterId ownerOf(JoinRequest request) {
-        LfgListing listing = lifecycle.findListing(request.listingId())
-                .orElseThrow(() -> new ResourceNotFoundException("Listing not found"));
-        return listing.characterId();
+        Group group = Group.form(
+                listing.id(),
+                listing.bracket(),
+                new GroupMember(owner.ownerId(), owner.id()),
+                new GroupMember(requester.ownerId(), requester.id()),
+                now);
+        lifecycle.completeGroup(request, group, now);
+        // The aggregate's transition and the formed group are persisted by the
+        // adapter, in the same transaction as the closing of the listings.
     }
 }

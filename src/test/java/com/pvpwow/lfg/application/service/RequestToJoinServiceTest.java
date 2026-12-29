@@ -257,8 +257,8 @@ class RequestToJoinServiceTest {
 
         @Override
         public List<com.pvpwow.lfg.domain.listing.ListingOutcome> completeGroup(
-                JoinRequest acceptedRequest, CharacterId ownerId, CharacterId requesterId,
-                PlayerId ownerPlayerId, PlayerId requesterOwnerId, Instant now) {
+                JoinRequest acceptedRequest, com.pvpwow.lfg.domain.group.Group group,
+                Instant now) {
             throw new AssertionError("asking must not close anything");
         }
 

@@ -5,6 +5,7 @@ import com.pvpwow.lfg.application.port.out.PlayerJoinRequests;
 import com.pvpwow.lfg.application.port.out.PlayerListings;
 import com.pvpwow.lfg.application.port.out.ListingLifecycle;
 import com.pvpwow.lfg.domain.character.CharacterId;
+import com.pvpwow.lfg.domain.group.Group;
 import com.pvpwow.lfg.domain.join.JoinRequest;
 import com.pvpwow.lfg.domain.join.JoinRequestId;
 import com.pvpwow.lfg.domain.join.JoinRequestStatus;
@@ -49,6 +50,7 @@ final class JpaListingLifecycle implements ListingLifecycle, ListingJoinRequests
     private final ListingJpaRepository listings;
     private final JoinRequestJpaRepository joinRequests;
     private final CharacterJpaRepository characterRepository;
+    private final GroupJpaRepository groups;
     private final ListingCloser closer;
     private final EntityManager entityManager;
     private final TransactionTemplate transactions;
@@ -57,6 +59,7 @@ final class JpaListingLifecycle implements ListingLifecycle, ListingJoinRequests
     JpaListingLifecycle(ListingJpaRepository listings,
                          JoinRequestJpaRepository joinRequests,
                          CharacterJpaRepository characterRepository,
+                         GroupJpaRepository groups,
                          ListingCloser closer,
                          EntityManager entityManager,
                          PlatformTransactionManager transactionManager,
@@ -64,6 +67,7 @@ final class JpaListingLifecycle implements ListingLifecycle, ListingJoinRequests
         this.listings = listings;
         this.joinRequests = joinRequests;
         this.characterRepository = characterRepository;
+        this.groups = groups;
         this.closer = closer;
         this.entityManager = entityManager;
         this.transactions = new TransactionTemplate(transactionManager);
@@ -72,16 +76,15 @@ final class JpaListingLifecycle implements ListingLifecycle, ListingJoinRequests
 
     @Override
     public List<ListingOutcome> completeGroup(JoinRequest acceptedRequest,
-                                               CharacterId ownerId,
-                                               CharacterId requesterId,
-                                               PlayerId ownerPlayerId,
-                                               PlayerId requesterOwnerId,
+                                               Group group,
                                                Instant now) {
         Objects.requireNonNull(acceptedRequest, "acceptedRequest must not be null");
+        Objects.requireNonNull(group, "group must not be null");
         return transactions.execute(status -> {
             List<ListingOutcome> closed = new ArrayList<>();
 
-            for (CharacterId characterId : List.of(ownerId, requesterId)) {
+            for (CharacterId characterId : List.of(
+                    group.leader().characterId(), group.partner().characterId())) {
                 closed.addAll(closer.closeAllOf(characterId, ListingStatus.COMPLETED,
                         ListingOutcomeKind.COMPLETED, now));
             }
@@ -89,9 +92,9 @@ final class JpaListingLifecycle implements ListingLifecycle, ListingJoinRequests
             // BOTH players are playing now, so every request either of them
             // was waiting for is irrelevant: the owner's and the requester's,
             // whichever character sent them.
-            joinRequests.cancelPending(ownerPlayerId.value(),
+            joinRequests.cancelPending(group.leader().playerId().value(),
                     JoinRequestStatus.PENDING, JoinRequestStatus.CANCELLED);
-            joinRequests.cancelPending(requesterOwnerId.value(),
+            joinRequests.cancelPending(group.partner().playerId().value(),
                     JoinRequestStatus.PENDING, JoinRequestStatus.CANCELLED);
 
             // The accepted request is marked ACCEPTED by the ADAPTER, not by
@@ -99,6 +102,8 @@ final class JpaListingLifecycle implements ListingLifecycle, ListingJoinRequests
             // row is what the next reader sees.
             joinRequests.updateStatus(acceptedRequest.id().value(),
                     JoinRequestStatus.ACCEPTED);
+
+            groups.save(GroupMapper.toEntity(group));
             entityManager.flush();
             return List.copyOf(closed);
         });

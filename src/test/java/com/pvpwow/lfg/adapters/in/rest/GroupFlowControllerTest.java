@@ -456,9 +456,8 @@ class GroupFlowControllerTest {
 
         @Override
         public List<ListingOutcome> completeGroup(JoinRequest acceptedRequest,
-                                                  CharacterId ownerId, CharacterId requesterId,
-                                                  PlayerId ownerPlayerId,
-                                                  PlayerId requesterOwnerId, Instant now) {
+                                                  com.pvpwow.lfg.domain.group.Group group,
+                                                  Instant now) {
             acceptedRequest.accept();
             return List.of();
         }

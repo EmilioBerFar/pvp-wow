@@ -1,6 +1,7 @@
 package com.pvpwow.lfg.application.port.out;
 
 import com.pvpwow.lfg.domain.character.CharacterId;
+import com.pvpwow.lfg.domain.group.Group;
 import com.pvpwow.lfg.domain.join.JoinRequest;
 import com.pvpwow.lfg.domain.join.JoinRequestId;
 import com.pvpwow.lfg.domain.listing.LfgListing;
@@ -25,18 +26,15 @@ import java.util.UUID;
 public interface ListingLifecycle {
 
     /**
-     * Closes as COMPLETED every active listing of the listing owner and of the
-     * requester, writes one fact per closed listing, cancels every PENDING
-     * join request of BOTH players and marks the accepted request ACCEPTED.
-     * ALL OR NOTHING.
+     * Closes as COMPLETED every active listing of both group members, writes
+     * one fact per closed listing, cancels every PENDING join request of BOTH
+     * players, marks the accepted request ACCEPTED, and persists the formed
+     * group. ALL OR NOTHING.
      *
      * @return the facts of the closed listings
      */
     List<ListingOutcome> completeGroup(JoinRequest acceptedRequest,
-                                        CharacterId ownerId,
-                                        CharacterId requesterId,
-                                        PlayerId ownerPlayerId,
-                                        PlayerId requesterOwnerId,
+                                        Group group,
                                         Instant now);
 
     /**

@@ -15,6 +15,9 @@ import com.pvpwow.lfg.domain.character.Realm;
 import com.pvpwow.lfg.domain.character.Region;
 import com.pvpwow.lfg.domain.character.Specialization;
 import com.pvpwow.lfg.domain.character.WowClass;
+import com.pvpwow.lfg.domain.group.Group;
+import com.pvpwow.lfg.domain.group.GroupMember;
+import com.pvpwow.lfg.domain.group.GroupStatus;
 import com.pvpwow.lfg.domain.join.JoinRequest;
 import com.pvpwow.lfg.domain.join.JoinRequestId;
 import com.pvpwow.lfg.domain.join.JoinRequestStatus;
@@ -97,6 +100,14 @@ class AcceptJoinRequestServiceTest {
                                 .isEqualTo(com.pvpwow.lfg.domain.listing.ListingOutcomeKind.COMPLETED));
         assertThat(lifecycle.request(request.id()).status())
                 .isEqualTo(JoinRequestStatus.ACCEPTED);
+        assertThat(lifecycle.groups()).singleElement().satisfies(group -> {
+            assertThat(group.listingId()).isEqualTo(ownerListing.id());
+            assertThat(group.bracket()).isEqualTo(ownerListing.bracket());
+            assertThat(group.leader()).isEqualTo(new GroupMember(OWNER, OWNER_CHARACTER));
+            assertThat(group.partner()).isEqualTo(new GroupMember(REQUESTER_OWNER, REQUESTER_CHARACTER));
+            assertThat(group.status()).isEqualTo(GroupStatus.ACTIVE);
+            assertThat(group.createdAt()).isEqualTo(NOW);
+        });
     }
 
     @Test
@@ -276,6 +287,7 @@ class AcceptJoinRequestServiceTest {
         private final List<JoinRequest> requests = new ArrayList<>();
         private final List<ListingId> closed = new ArrayList<>();
         private final List<ListingOutcome> facts = new ArrayList<>();
+        private final List<Group> groups = new ArrayList<>();
 
         void storeListing(LfgListing listing) {
             listings.put(listing.id(), listing);
@@ -290,6 +302,7 @@ class AcceptJoinRequestServiceTest {
             requests.clear();
             closed.clear();
             facts.clear();
+            groups.clear();
         }
 
         List<ListingId> closedBy(CharacterId characterId) {
@@ -302,6 +315,10 @@ class AcceptJoinRequestServiceTest {
             return List.copyOf(facts);
         }
 
+        List<Group> groups() {
+            return List.copyOf(groups);
+        }
+
         JoinRequest request(JoinRequestId id) {
             return requests.stream().filter(request -> request.id().equals(id)).findFirst()
                     .orElseThrow();
@@ -309,9 +326,9 @@ class AcceptJoinRequestServiceTest {
 
         @Override
         public List<ListingOutcome> completeGroup(JoinRequest acceptedRequest,
-                                                  CharacterId ownerId, CharacterId requesterId,
-                                                  PlayerId ownerPlayerId,
-                                                  PlayerId requesterOwnerId, Instant now) {
+                                                  Group group, Instant now) {
+            CharacterId ownerId = group.leader().characterId();
+            CharacterId requesterId = group.partner().characterId();
             for (CharacterId characterId : List.of(ownerId, requesterId)) {
                 for (LfgListing listing : listings.values()) {
                     if (listing.characterId().equals(characterId)
@@ -335,6 +352,7 @@ class AcceptJoinRequestServiceTest {
                 }
             }
             acceptedRequest.accept();
+            groups.add(group);
             return List.copyOf(facts);
         }
 

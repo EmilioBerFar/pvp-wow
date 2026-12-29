@@ -110,6 +110,7 @@ class JpaListingRetentionIT {
 
     @AfterEach
     void emptyTheBoard() {
+        jdbc.execute("delete from lfg_groups");
         jdbc.execute("delete from join_requests");
         jdbc.execute("delete from listing_outcomes");
         jdbc.execute("delete from lfg_listings");
@@ -208,8 +209,12 @@ class JpaListingRetentionIT {
         Character requester = savedCharacter("Ember", REQUESTER_OWNER);
         LfgListing listing = publish(owner, Bracket.THREE_VS_THREE, NOW);
         JoinRequest request = pendingRequest(requester.id(), listing, OWNER);
-        lifecycle.completeGroup(request, owner.id(), requester.id(), OWNER,
-                REQUESTER_OWNER, NOW);
+        com.pvpwow.lfg.domain.group.Group group = com.pvpwow.lfg.domain.group.Group.form(
+                listing.id(), listing.bracket(),
+                new com.pvpwow.lfg.domain.group.GroupMember(OWNER, owner.id()),
+                new com.pvpwow.lfg.domain.group.GroupMember(REQUESTER_OWNER, requester.id()),
+                NOW);
+        lifecycle.completeGroup(request, group, NOW);
 
         // The cutoff is `now - window`: before expiresAt the listing is still
         // inside the window; past it, the sweep may delete it.
@@ -229,6 +234,10 @@ class JpaListingRetentionIT {
         assertThat(kindOf(listing.id()))
                 .as("the fact is the single source of the success rate")
                 .isEqualTo("COMPLETED");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from lfg_groups where id = ?", Integer.class, group.id().value()))
+                .as("a formed group outlives the listing that created it")
+                .isEqualTo(1);
     }
 
     @Test

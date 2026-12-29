@@ -17,6 +17,8 @@ import com.pvpwow.lfg.domain.character.Realm;
 import com.pvpwow.lfg.domain.character.Region;
 import com.pvpwow.lfg.domain.character.Specialization;
 import com.pvpwow.lfg.domain.character.WowClass;
+import com.pvpwow.lfg.domain.group.Group;
+import com.pvpwow.lfg.domain.group.GroupMember;
 import com.pvpwow.lfg.domain.join.JoinRequest;
 import com.pvpwow.lfg.domain.join.JoinRequestStatus;
 import com.pvpwow.lfg.domain.listing.AvailabilitySchedule;
@@ -112,6 +114,7 @@ class JpaListingLifecycleIT {
 
     @AfterEach
     void emptyTheBoard() {
+        jdbc.execute("delete from lfg_groups");
         jdbc.execute("delete from join_requests");
         jdbc.execute("delete from listing_outcomes");
         jdbc.execute("delete from lfg_listings");
@@ -126,9 +129,9 @@ class JpaListingLifecycleIT {
         LfgListing ownerListing = publish(owner, Bracket.THREE_VS_THREE);
         LfgListing requesterListing = publish(requester, Bracket.TWO_VS_TWO);
         JoinRequest request = pendingRequest(requester.id(), ownerListing, OWNER);
+        Group group = formedGroup(ownerListing, owner, requester);
 
-        List<ListingOutcome> facts = lifecycle.completeGroup(request, owner.id(),
-                requester.id(), OWNER, REQUESTER_OWNER, NOW);
+        List<ListingOutcome> facts = lifecycle.completeGroup(request, group, NOW);
 
         assertThat(facts).hasSize(2);
         assertThat(statusOf(ownerListing.id())).isEqualTo("COMPLETED");
@@ -137,6 +140,36 @@ class JpaListingLifecycleIT {
         assertThat(kindOf(ownerListing.id())).isEqualTo("COMPLETED");
         assertThat(characterOf(ownerListing.id())).isEqualTo(owner.id().value());
         assertThat(characterOf(requesterListing.id())).isEqualTo(requester.id().value());
+        assertThat(countIn("lfg_groups")).isEqualTo(1);
+        Map<String, Object> storedGroup = jdbc.queryForMap(
+                "select * from lfg_groups where id = ?", group.id().value());
+        assertThat(storedGroup.get("listing_id")).isEqualTo(ownerListing.id().value());
+        assertThat(storedGroup.get("bracket")).isEqualTo("THREE_VS_THREE");
+        assertThat(storedGroup.get("leader_player_id")).isEqualTo(OWNER.value());
+        assertThat(storedGroup.get("leader_character_id")).isEqualTo(owner.id().value());
+        assertThat(storedGroup.get("partner_player_id")).isEqualTo(REQUESTER_OWNER.value());
+        assertThat(storedGroup.get("partner_character_id")).isEqualTo(requester.id().value());
+        assertThat(storedGroup.get("status")).isEqualTo("ACTIVE");
+        assertThat(storedGroup.get("closed_at")).isNull();
+    }
+
+    @Test
+    void failingToPersistTheGroupRollsBackClosingListingsAndAcceptingRequest() {
+        Character owner = savedCharacter("Frostbolt", OWNER);
+        Character requester = savedCharacter("Ember", REQUESTER_OWNER);
+        LfgListing ownerListing = publish(owner, Bracket.THREE_VS_THREE);
+        JoinRequest request = pendingRequest(requester.id(), ownerListing, OWNER);
+        Group invalidGroup = Group.form(ownerListing.id(), ownerListing.bracket(),
+                new GroupMember(OWNER, owner.id()),
+                new GroupMember(new PlayerId(UUID.randomUUID()), requester.id()), NOW);
+
+        assertThatThrownBy(() -> lifecycle.completeGroup(request, invalidGroup, NOW))
+                .isInstanceOf(RuntimeException.class);
+
+        assertThat(statusOf(ownerListing.id())).isEqualTo("ACTIVE");
+        assertThat(statusOfRequest(request.id())).isEqualTo("PENDING");
+        assertThat(countIn("listing_outcomes")).isZero();
+        assertThat(countIn("lfg_groups")).isZero();
     }
 
     @Test
@@ -148,7 +181,7 @@ class JpaListingLifecycleIT {
         publish(requester, Bracket.THREE_VS_THREE);
         JoinRequest request = pendingRequest(requester.id(), threeVThree, OWNER);
 
-        lifecycle.completeGroup(request, owner.id(), requester.id(), OWNER, REQUESTER_OWNER, NOW);
+        lifecycle.completeGroup(request, formedGroup(threeVThree, owner, requester), NOW);
 
         assertThat(statusOf(threeVThree.id())).isEqualTo("COMPLETED");
         assertThat(statusOf(twoVTwo.id())).isEqualTo("COMPLETED");
@@ -164,7 +197,7 @@ class JpaListingLifecycleIT {
         JoinRequest accepted = pendingRequest(requester.id(), first, OWNER);
         JoinRequest other = pendingRequest(requester.id(), second, OWNER);
 
-        lifecycle.completeGroup(accepted, owner.id(), requester.id(), OWNER, REQUESTER_OWNER, NOW);
+        lifecycle.completeGroup(accepted, formedGroup(first, owner, requester), NOW);
 
         assertThat(statusOfRequest(accepted.id())).isEqualTo("ACCEPTED");
         assertThat(statusOfRequest(other.id()))
@@ -183,7 +216,7 @@ class JpaListingLifecycleIT {
         // irrelevant now, because the owner is playing too.
         JoinRequest ownersOwn = pendingRequest(owner.id(), otherListing, OWNER);
 
-        lifecycle.completeGroup(accepted, owner.id(), requester.id(), OWNER, REQUESTER_OWNER, NOW);
+        lifecycle.completeGroup(accepted, formedGroup(ownerListing, owner, requester), NOW);
 
         assertThat(statusOfRequest(ownersOwn.id()))
                 .as("the owner starts playing as well")
@@ -200,7 +233,7 @@ class JpaListingLifecycleIT {
         JoinRequest strangers = pendingRequest(stranger.id(), ownerListing, OWNER);
 
         lifecycle.completeGroup(pendingRequest(requester.id(), ownerListing, OWNER),
-                owner.id(), requester.id(), OWNER, REQUESTER_OWNER, NOW);
+                formedGroup(ownerListing, owner, requester), NOW);
 
         assertThat(statusOfRequest(strangers.id()))
                 .as("the listing is gone, so the request waiting for an answer to it is too")
@@ -259,7 +292,7 @@ class JpaListingLifecycleIT {
         LfgListing strangerListing = publish(stranger, Bracket.THREE_VS_THREE);
         JoinRequest request = pendingRequest(requester.id(), ownerListing, OWNER);
 
-        lifecycle.completeGroup(request, owner.id(), requester.id(), OWNER, REQUESTER_OWNER, NOW);
+        lifecycle.completeGroup(request, formedGroup(ownerListing, owner, requester), NOW);
 
         assertThat(statusOf(strangerListing.id())).isEqualTo("ACTIVE");
         assertThat(countIn("listing_outcomes")).isEqualTo(1);
@@ -272,7 +305,7 @@ class JpaListingLifecycleIT {
         LfgListing ownerListing = publish(owner, Bracket.THREE_VS_THREE);
         JoinRequest request = pendingRequest(requester.id(), ownerListing, OWNER);
 
-        lifecycle.completeGroup(request, owner.id(), requester.id(), OWNER, REQUESTER_OWNER, NOW);
+        lifecycle.completeGroup(request, formedGroup(ownerListing, owner, requester), NOW);
 
         jdbc.update("delete from characters where id = ?", owner.id().value());
 
@@ -369,6 +402,13 @@ class JpaListingLifecycleIT {
 
         assertThat(lifecycle.findListing(listing.id())).isPresent();
         assertThat(joinRequests.findByListing(listing.id())).containsExactly(older, newer);
+    }
+
+    private static Group formedGroup(LfgListing listing, Character owner, Character requester) {
+        return Group.form(listing.id(), listing.bracket(),
+                new GroupMember(owner.ownerId(), owner.id()),
+                new GroupMember(requester.ownerId(), requester.id()),
+                NOW);
     }
 
     private Character savedCharacter(String name, PlayerId owner) {
