@@ -7,7 +7,7 @@ LFG board for WoW arena PvP. Java 25, Spring Boot 4, hexagonal architecture, Pos
 These rules OVERRIDE the global instructions (persona, Engram protocol, session-close protocol) for this project.
 
 - One task per session. When the task is committed, say "Tarea cerrada: abre una sesión nueva" and stop.
-- Do NOT delegate to subagents (explore, verify, worker, judges, reviewers): each one rebuilds the context from zero. Do the work inline.
+- Subagents: only the four project agents in `.claude/agents/` (backend-dev, frontend-dev, tester, supervisor), and only when the user asks for them. No other subagents (explore, verify, worker, judges, reviewers): each one rebuilds the context from zero.
 - Shell output: never let a command print more than ~30 lines into the conversation. Redirect to a file in %TEMP% and print only the summary or the matching error lines.
 
 - NEVER read `docs/domain-spec.md` whole (72 KB). Find the section you need with `grep -n "^## " docs/domain-spec.md` and read only that range. Sections are `## WU<n>`, `## Error strategy`, `## Testing standard`, `## Definition of done`, `## Next step`.
