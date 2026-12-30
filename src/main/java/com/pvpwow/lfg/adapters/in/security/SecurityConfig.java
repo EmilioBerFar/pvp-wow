@@ -41,6 +41,8 @@ final class SecurityConfig {
                         // The client build (index.html and its hashed assets) is public: it
                         // holds no data, and the login has to be reachable from it.
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.*").permitAll()
+                        // Render's wake-up interstitial and health probes send HEAD /.
+                        .requestMatchers(HttpMethod.HEAD, "/", "/index.html").permitAll()
                         // The board, and only the board.
                         .requestMatchers(HttpMethod.GET, "/api/board").permitAll()
                         // The login handshake itself, plus the container's

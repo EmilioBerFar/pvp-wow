@@ -17,11 +17,13 @@ RUN mvn -B -q dependency:go-offline
 COPY src src
 COPY --from=client /client/dist src/main/resources/static
 RUN mvn -B -q package -DskipTests
+RUN java -Djarmode=tools -jar target/*.jar extract --destination target/extracted --application-filename app.jar
 
 FROM eclipse-temurin:25-jre
 RUN useradd --system --uid 10001 pvpwow
 USER pvpwow
 WORKDIR /app
-COPY --from=build /app/target/*.jar app.jar
+COPY --from=build /app/target/extracted/lib ./lib
+COPY --from=build /app/target/extracted/app.jar ./app.jar
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]

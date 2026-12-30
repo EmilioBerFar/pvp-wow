@@ -15,9 +15,10 @@ services:
       # redirect_uri ({baseUrl}) is built with https and the public host.
       - key: FORWARD_HEADERS_STRATEGY
         value: framework
-      # The free instance has 512 MB: the JVM default (25%) is too small a heap.
+      # Free instance has 512 MB RAM and 0.1 vCPU: cap heap at 50%, disable C2
+      # JIT compilation and use SerialGC to cut cold-start time.
       - key: JAVA_TOOL_OPTIONS
-        value: -XX:MaxRAMPercentage=50
+        value: -XX:MaxRAMPercentage=50 -XX:TieredStopAtLevel=1 -XX:+UseSerialGC
       - key: DB_URL
         sync: false
       - key: DB_USERNAME
